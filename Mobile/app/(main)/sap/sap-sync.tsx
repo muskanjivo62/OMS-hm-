@@ -17,6 +17,7 @@ import { Picker } from "@react-native-picker/picker";
 import { storage } from "@/src/utils/storage";
 import { useAuth } from "@/src/context/AuthContext";
 import { api } from "@/src/services/api";
+import StateWrapper from "@/src/components/common/StateWrapper";
 
 type TabType =
   | "status"
@@ -125,6 +126,7 @@ export default function SapSyncScreen() {
   const [syncing, setSyncing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   // Data states
   const [status, setStatus] = useState<SyncStatus | null>(null);
@@ -162,6 +164,7 @@ export default function SapSyncScreen() {
     if (!hasMore && !reset) return;
 
     setLoading(true);
+    setError(null);
 
     try {
       const token = await getToken();
@@ -226,6 +229,7 @@ export default function SapSyncScreen() {
       }
     } catch (error) {
       console.error("Load error:", error);
+      setError("Failed to load data. Please try again.");
     }
 
     setLoading(false);
@@ -1060,17 +1064,13 @@ export default function SapSyncScreen() {
   );
 
   return (
+    <StateWrapper loading={loading && (activeTab === "status" || page === 1) && !refreshing} error={error} onRetry={() => loadData(true)}>
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>SAP Data Sync</Text>
       </View>
       <View style={styles.tabsWrapper}>{renderTabs()}</View>
 
-      {loading && (activeTab === "status" || page === 1) ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#3b82f6" />
-        </View>
-      ) : (
         <View style={{ flex: 1 }}>
           {activeTab === "status" && renderStatus()}
           {activeTab === "products" && renderProducts()}
@@ -1079,7 +1079,6 @@ export default function SapSyncScreen() {
           {activeTab === "branches" && renderBranches()}
           {activeTab === "logs" && renderLogs()}
         </View>
-      )}
 
       {/* <CustomDialog
         visible={dialogVisible}
@@ -1088,6 +1087,7 @@ export default function SapSyncScreen() {
         onClose={() => setDialogVisible(false)}
       /> */}
     </View>
+    </StateWrapper>
   );
 }
 
@@ -1139,12 +1139,6 @@ const styles = StyleSheet.create({
   flatListContainer: {
     flex: 1,
     height: 10,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingTop: 50,
   },
   footerLoader: {
     paddingVertical: 20,

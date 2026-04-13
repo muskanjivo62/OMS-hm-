@@ -1,6 +1,5 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Text } from 'react-native-paper';
+import { View, Text, StyleSheet } from 'react-native';
 import { Dropdown } from 'react-native-element-dropdown';
 import { COLORS, SPACING, RADIUS } from '@/src/constants/theme';
 
@@ -39,6 +38,7 @@ export default function MonthPicker({ year, month, onChangeYear, onChangeMonth }
       <View style={styles.pickerRow}>
         <View style={styles.pickerItem}>
           <Text style={styles.label}>Month</Text>
+          {/* @ts-ignore: React 17/18 type mismatch for Dropdown */}
           <Dropdown
             data={MONTHS}
             labelField="label"
@@ -53,6 +53,7 @@ export default function MonthPicker({ year, month, onChangeYear, onChangeMonth }
         </View>
         <View style={styles.pickerItem}>
           <Text style={styles.label}>Year</Text>
+          {/* @ts-ignore: React 17/18 type mismatch for Dropdown */}
           <Dropdown
             data={YEARS}
             labelField="label"

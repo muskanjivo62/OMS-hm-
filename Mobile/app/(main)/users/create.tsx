@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { View, StyleSheet, ScrollView, Alert, Role } from "react-native";
+import { View, StyleSheet,  Text,ScrollView, Alert, Role } from "react-native";
 import {
   TextInput,
   Button,
-  Text,
+ 
   Surface,
   HelperText,
 } from "react-native-paper";
@@ -20,11 +20,14 @@ import MultiSelectDropdown from "@/src/components/common/MultiSelectDropdown";
 import Dropdown from "@/src/components/common/DropdownProps";
 import { userService } from "@/src/services/user.service";
 import { router, useNavigation } from "expo-router";
+import StateWrapper from "@/src/components/common/StateWrapper";
 
 export default function CreateUserScreen() {
   const navigation = useNavigation();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -168,7 +171,8 @@ export default function CreateUserScreen() {
 
   const fetchMasterData = async () => {
     try {
-      // setDataLoading(true);
+      setDataLoading(true);
+      setError(null);
       const [statesData, companiesData, mainGroupsData, rolesData] =
         await Promise.all([
           masterService.getStates(),
@@ -183,7 +187,9 @@ export default function CreateUserScreen() {
       setRoles(rolesData);
     } catch (error) {
       console.log("Error fetching master data:", error);
-      Alert.alert("Error", "Failed to load form data. Please try again.");
+      setError("Failed to load form data. Please try again.");
+    } finally {
+      setDataLoading(false);
     }
   };
 
@@ -203,6 +209,7 @@ export default function CreateUserScreen() {
   }));
 
   return (
+    <StateWrapper loading={dataLoading} error={error} onRetry={fetchMasterData}>
     <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
@@ -458,7 +465,7 @@ export default function CreateUserScreen() {
               email: "",
               phone: "",
               role: "",
-              companies: [],
+              companies: null,
               mainGroup: [],
               state: [],
             })
@@ -489,6 +496,7 @@ export default function CreateUserScreen() {
 
       </View>
     </View>
+    </StateWrapper>
   );
 
 }

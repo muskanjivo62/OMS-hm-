@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
   View,
+  Text,
   StyleSheet,
   ScrollView,
   Alert,
@@ -13,12 +14,13 @@ import {
   Animated,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { Text, Surface, TextInput } from "react-native-paper";
+import { Surface, TextInput } from "react-native-paper";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/src/context/AuthContext";
 import { COLORS, SPACING, RADIUS, GRADIENTS } from "@/src/constants/theme";
 import Dropdown from "@/src/components/common/DropdownProps";
+import StateWrapper from "@/src/components/common/StateWrapper";
 import { storage } from "@/src/utils/storage";
 import {
   orderService,
@@ -144,6 +146,7 @@ export default function CreateOrderScreen() {
     needsApproval: boolean;
   } | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const navigation = useNavigation();
 
@@ -253,6 +256,7 @@ export default function CreateOrderScreen() {
     try {
 
       setDataLoading(true);
+      setError(null);
 
       const partiesData = await orderService.getParties();
       console.log("getallparties"+JSON.stringify(partiesData));
@@ -285,7 +289,7 @@ export default function CreateOrderScreen() {
       setCompanies([{ label: "Jivo Wellness", value: 1 }]);
       
     } catch (error) {
-      Alert.alert("Error", "Failed to load data");
+      setError("Failed to load data. Please check your connection.");
     } finally {
       setDataLoading(false);
     }
@@ -369,7 +373,9 @@ export default function CreateOrderScreen() {
       if (finalShipTo.length > 0) setSelectedShipTo(finalShipTo[0].value);
 
       const productsResponse = await orderService.getPartyProducts(cardCode);
-      const allProducts = Array.isArray(productsResponse) ? productsResponse : [];
+      const allProducts = Array.isArray(productsResponse) 
+        ? productsResponse 
+        : (productsResponse?.data?.products || productsResponse?.data || []);
       console.log(
         "All products for party:",
         JSON.stringify(allProducts, null, 2),
@@ -803,16 +809,9 @@ export default function CreateOrderScreen() {
     });
   }, [navigation]);
 
-  if (dataLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Loading...</Text>
-      </View>
-    );
-  }
 
   return (
+    <StateWrapper loading={dataLoading} error={error} onRetry={fetchMasterData}>
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -1420,7 +1419,7 @@ export default function CreateOrderScreen() {
 
       {/* ── Bottom Actions ─────────────────────────────────────────────── */}
       <View style={styles.bottomBar}>
-        <TouchableOpacity style={styles.cancelBtn} onPress={handleClear}>
+        <TouchableOpacity style={styles.cancelBtn} onPress={() => handleClear()}>
           <Text style={styles.cancelBtnText}>Clear</Text>
         </TouchableOpacity>
 
@@ -1451,6 +1450,7 @@ export default function CreateOrderScreen() {
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
+    </StateWrapper>
   );
 
 }

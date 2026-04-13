@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import StateWrapper from "@/src/components/common/StateWrapper";
 import { orderService } from "@/src/services/order.service";
 import { useLocalSearchParams } from "expo-router";
 
@@ -24,6 +25,7 @@ export default function OrderFlowScreen({ route }: any) {
 
   const [logs, setLogs] = useState<OrderLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchLogs();
@@ -31,10 +33,13 @@ export default function OrderFlowScreen({ route }: any) {
 
   const fetchLogs = async () => {
     try {
+      setLoading(true);
+      setError(null);
       const res = await orderService.getOrderLogs(Number(orderId));
       console.log(JSON.stringify(res));
       setLogs(res);
     } catch (err) {
+      setError("Failed to load order logs.");
       console.log(err);
     } finally {
       setLoading(false);
@@ -102,15 +107,8 @@ export default function OrderFlowScreen({ route }: any) {
     );
   };
 
-  if (loading) {
-    return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#7B1FA2" />
-      </View>
-    );
-  }
-
   return (
+    <StateWrapper loading={loading} error={error} onRetry={fetchLogs}>
     <View style={styles.container}>
       {/* HEADER */}
       {/* <LinearGradient colors={["#7B1FA2", "#512DA8"]} style={styles.header}>
@@ -129,6 +127,7 @@ export default function OrderFlowScreen({ route }: any) {
         />
       </View>
     </View>
+    </StateWrapper>
   );
 }
 
@@ -146,6 +145,12 @@ const styles = StyleSheet.create({
   remarks: {
     fontSize: 13,
     color: "#333",
+  },
+  meta: {
+    fontSize: 13,
+    color: "#222",
+    fontWeight: "500",
+    marginTop: 6,
   },
   metaRow: {
     flexDirection: "row",
@@ -208,14 +213,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  greenCircle: {
-    backgroundColor: "#4CAF50",
-  },
-
-  orangeCircle: {
-    backgroundColor: "#FF9800",
-  },
-
   verticalLine: {
     width: 3,
     flex: 1,
@@ -227,14 +224,6 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 18,
     padding: 18,
-  },
-
-  greenCard: {
-    backgroundColor: "#E8F5E9",
-  },
-
-  orangeCard: {
-    backgroundColor: "#FFF3E0",
   },
 
   statusTitle: {

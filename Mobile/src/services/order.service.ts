@@ -228,7 +228,8 @@ export interface OrderItemList{
     item_code: string;
     item_name: string;    
     basic_price: number;
-  }
+  }[]
+  
 }
   
 export const productService = {

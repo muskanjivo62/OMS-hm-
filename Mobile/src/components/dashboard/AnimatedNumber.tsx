@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, TextStyle } from 'react-native';
-import { Text } from 'react-native-paper';
+import { Animated, Text, TextStyle } from 'react-native';
 
 interface Props {
   value: string;

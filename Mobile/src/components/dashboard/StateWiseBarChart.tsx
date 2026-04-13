@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Modal, ScrollView, Dimensions } from 'react-native';
-import { Text } from 'react-native-paper';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView, Dimensions } from 'react-native';
 import AnimatedCard from './AnimatedCard';
 import { COLORS, SPACING, RADIUS } from '@/src/constants/theme';
 import { StatewiseEntry } from '@/src/types/dashboard';
@@ -24,7 +23,7 @@ function buildSlice(data: StatewiseEntry[], limit: 5 | 10 | 0) {
   return sliced;
 }
 
-export default function StatewiseBarChart({ data }: Props) {
+export default function StatewiseBarChart({ data = [] }: Props) {
   const [modalVisible, setModalVisible] = useState(false);
   const [modalLimit, setModalLimit] = useState<5 | 10 | 0>(5);
 

@@ -11,6 +11,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { COLORS } from "@/constants/theme";
+import StateWrapper from "@/src/components/common/StateWrapper";
 import { orderService } from "@/src/services/order.service";
 
 export default function OrderDetailsScreen() {
@@ -18,6 +19,7 @@ export default function OrderDetailsScreen() {
   const { orderId } = useLocalSearchParams();
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const parsedOrderId = Number(Array.isArray(orderId) ? orderId[0] : orderId);
@@ -32,36 +34,31 @@ export default function OrderDetailsScreen() {
   const fetchOrder = async (id: number) => {
     try {
       setLoading(true);
+      setError(null);
       setOrder(null);
      
       const res = await orderService.getorderdetailsbyid(id);
       console.log("Fetching details for order ID:", JSON.stringify(res));
-      setOrder(res);
+      setOrder(res?.data || res);
     } catch (error) {
       console.error("Error fetching order details:", error);
+      setError("Failed to load order details.");
       setOrder(null);
     } finally {
       setLoading(false);
     }
   };
 
-  if (loading) {
-    return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-      </View>
-    );
-  }
-
-  if (!order) {
-    return (
-      <View style={styles.loader}>
-        <Text>Order not found</Text>
-      </View>
-    );
-  }
+  const itemsList = order?.items || order?.order_items || order?.orderItems || [];
+  const parsedOrderId = Number(Array.isArray(orderId) ? orderId[0] : orderId);
 
   return (
+    <StateWrapper loading={loading} error={error} onRetry={() => fetchOrder(parsedOrderId)}>
+      {!order ? (
+        <View style={styles.loader}>
+          <Text>Order not found</Text>
+        </View>
+      ) : (
     <ScrollView style={styles.container}>
       {/* ===== Header ===== */}
       <LinearGradient
@@ -91,11 +88,11 @@ export default function OrderDetailsScreen() {
       <View style={styles.card}>
         <SectionTitle
           icon="cube-outline"
-          title={`Items (${order.items_count})`}
+          title={`Items (${order.items_count || itemsList.length})`}
         />
 
         <FlatList
-          data={order.items}
+          data={itemsList}
           keyExtractor={(i) => i.id.toString()}
           scrollEnabled={false}
           renderItem={({ item }) => {
@@ -150,6 +147,8 @@ export default function OrderDetailsScreen() {
         <Text style={styles.totalValue}>₹{order.total_amount}</Text>
       </LinearGradient>
     </ScrollView>
+      )}
+    </StateWrapper>
   );
 }
 

@@ -1,6 +1,5 @@
 import React from "react";
-import { View, StyleSheet } from "react-native";
-import { Text } from "react-native-paper";
+import { View, Text, StyleSheet } from "react-native";
 import { COLORS, SPACING, RADIUS } from "@/src/constants/theme";
 import { StatusDistEntry } from "@/src/types/dashboard";
 import DonutChart from "./DonutChart";
@@ -22,7 +21,7 @@ interface Props {
   data: StatusDistEntry[];
 }
 
-export default function StatusPieChart({ data }: Props) {
+export default function StatusPieChart({ data = [] }: Props) {
   const total = data.reduce((sum, d) => sum + d.count, 0);
 
   const chartData = data.map((entry) => ({

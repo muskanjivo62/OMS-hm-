@@ -1,6 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
-import { Text } from 'react-native-paper';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { COLORS, SPACING } from '@/src/constants/theme';
 
