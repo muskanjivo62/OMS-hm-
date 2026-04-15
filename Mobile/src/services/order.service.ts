@@ -1,5 +1,5 @@
 import { storage } from '../utils/storage';
-import {api} from './api';
+import { api } from './api';
 
 export interface Party {
   value: string;
@@ -31,11 +31,30 @@ export const orderService = {
   getParties: async (): Promise<Party[]> => {
     return await api.get('/orders/parties/');
   },
-  
+  // Fetch parties having templates
+  getTemplateParties: async () => {
+    const token = await storage.getAccessToken();
+    const res = await api.get('/orders/templates/parties/', token);
+    return res;
+  },
+
+  // Fetch orders (templates) for a specific party
+  getTemplateOrders: async (cardCode: string) => {
+    const token = await storage.getAccessToken();
+    const res = await api.get(`/orders/templates/orders/?card_code=${cardCode}`, token);
+    return res;
+  },
+
+  // Get detailed order data to autofill the form
+  getOrderDetails: async (orderId: number) => {
+    const token = await storage.getAccessToken();
+    const res = await api.get(`/orders/${orderId}/orderdetails/`, token);
+    return res;
+  },
   getAddresses: async (cardCode: string): Promise<AddressResponse> => {
     return await api.get(`/orders/addresses/?card_code=${cardCode}`);
   },
-    
+
   createOrder: async (payload: CreateOrderPayload) => {
     const token = await storage.getAccessToken();
     return await api.post('/orders/create/', payload, token || undefined);
@@ -53,27 +72,28 @@ export const orderService = {
     return await api.get(`/orders/branch/`);
   },
 
-  getOrderLogs: async(orderId:number):Promise<any>=>{
+  getOrderLogs: async (orderId: number): Promise<any> => {
     return await api.get(`/orders/${orderId}/orderlogs/`);
   },
 
-  getorderdetailsbyid: async(orderId:number):Promise<any>=>{
+  getorderdetailsbyid: async (orderId: number): Promise<any> => {
     return await api.get(`/orders/orderdetailsbyid/${orderId}`);
   },
-  
+
   getOrderbyuserid: async (): Promise<any> => {
-  const userdata = await storage.getUser();
+    const userdata = await storage.getUser();
 
-  if (!userdata?.id) {
-    console.log("Invalid user data:", userdata);
-    return null;
-  }
 
-  console.log("User data retrieved in service:", userdata.id);
-  return await api.get(`/orders/ordersbyuser/${userdata.id}/`);
-  // return await api.get(`/orders/list/?user_id=${userdata.id}`);
-},
-  
+    if (!userdata?.id) {
+      console.log("Invalid user data:", userdata);
+      return null;
+    }
+
+    console.log("User data retrieved in service:", userdata.id);
+    return await api.get(`/orders/ordersbyuser/${userdata.id}/`);
+    // return await api.get(`/orders/list/?user_id=${userdata.id}`);
+  },
+
 };
 
 export const dispatchService = {
@@ -120,8 +140,8 @@ export interface CreateOrderPayload {
   dispatch_from_name: string;
   company: string;
   po_number: string;
-  delivery_date:string;
-  remarks:string;
+  delivery_date: string;
+  remarks: string;
   items: {
     item_code: string;
     item_name: string;
@@ -146,10 +166,10 @@ export interface ApproveOr {
   bill_to_address: string;
   ship_to_address: string;
   dispatch_from_id: number;
-  po_number: string;    
+  po_number: string;
   items: {
     item_code: string;
-    item_name: string;    
+    item_name: string;
   }
 }
 
@@ -159,7 +179,7 @@ export interface UpdateStatusPayload {
   ship_to_address: string;
   dispatch_from_id: number;
   po_number: string;
-  delivery_date:string;
+  delivery_date: string;
   items: {
     item_code: string;
     item_name: string;
@@ -170,7 +190,7 @@ export interface UpdateStatusPayload {
     qty: number;
     pcs: number;
     boxes: number;
-    ltrs: number; 
+    ltrs: number;
     market_price: number;
     total: number;
     tax_rate: number;
@@ -188,7 +208,7 @@ export interface Approve {
   dispatch_from_name: string;
   company: string;
   po_number: string;
-  delivery_date:string;
+  delivery_date: string;
   items: {
     item_code: string;
     item_name: string;
@@ -205,33 +225,33 @@ export interface Approve {
     tax_rate: number;
   }[];
 }
-  
-export interface OrderItemList{
-  id:number;
-  order_number :string;
-  card_code :string;
-  card_name:string;
-  total_amount :string;
-  status:string | number;
+
+export interface OrderItemList {
+  id: number;
+  order_number: string;
+  card_code: string;
+  card_name: string;
+  total_amount: string;
+  status: string | number;
   status_name?: string;
   status_display?: string;
-  items_count :number;
-  created_by :number;
-  created_at:string;
+  items_count: number;
+  created_by: number;
+  created_at: string;
   delivery_date?: string;
-  po_number:string;
+  po_number: string;
   categories?: string[];
-  bill_to_address:string;
-  ship_to_address:string;
-  dispatch_from_id:number;
+  bill_to_address: string;
+  ship_to_address: string;
+  dispatch_from_id: number;
   items: {
     item_code: string;
-    item_name: string;    
+    item_name: string;
     basic_price: number;
   }[]
-  
+
 }
-  
+
 export const productService = {
 
   getFilters: async (category?: string, brand?: string, variety?: string): Promise<ProductFilters> => {
@@ -241,7 +261,7 @@ export const productService = {
     if (variety) url += `variety=${encodeURIComponent(variety)}&`;
     return await api.get(url);
   },
-  
+
   getProducts: async (category?: string, brand?: string, variety?: string, type?: string): Promise<Product[]> => {
     let url = '/orders/products/?';
     if (category) url += `category=${encodeURIComponent(category)}&`;
@@ -251,34 +271,34 @@ export const productService = {
     return await api.get(url);
   },
 
-  getOrders:async(userId:number,statusFilter?:string):Promise<OrderItemList[]>=>{
-    console.log('userId,status'+userId+statusFilter);
+  getOrders: async (userId: number, statusFilter?: string): Promise<OrderItemList[]> => {
+    console.log('userId,status' + userId + statusFilter);
     let url = '/orders/list/?';
     if (userId)
-      url+=`user_id=${userId}&`;
+      url += `user_id=${userId}&`;
     if (statusFilter)
-      url+=`status=${statusFilter}&`;
+      url += `status=${statusFilter}&`;
     return await api.get(url);
 
   },
 
-  updatestatus:async(orderId:number,status:string,reason:string):Promise<OrderItemList[]>=>{
-    return await api.post(`/orders/${orderId}/update-status/`,{
+  updatestatus: async (orderId: number, status: string, reason: string): Promise<OrderItemList[]> => {
+    return await api.post(`/orders/${orderId}/update-status/`, {
       status,
       reason
     });
   },
 
-  approveOrder:async(orderId:number):Promise<OrderItemList[]>=>{
-    return await api.post(`/orders/${orderId}/approve/`,{});
+  approveOrder: async (orderId: number): Promise<OrderItemList[]> => {
+    return await api.post(`/orders/${orderId}/approve/`, {});
   },
 
-  rejectOrder:async(orderId:number,reason:string):Promise<OrderItemList[]>=>{
-    return await api.post(`/orders/${orderId}/reject/`,{reason});
+  rejectOrder: async (orderId: number, reason: string): Promise<OrderItemList[]> => {
+    return await api.post(`/orders/${orderId}/reject/`, { reason });
   },
 
-  sapApproveOrder:async(order:ApproveOr):Promise<any>=>{
+  sapApproveOrder: async (order: ApproveOr): Promise<any> => {
     return await api.post(`/sap/approve-order/`, order);
   },
-    
+
 };

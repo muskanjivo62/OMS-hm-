@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.urls import path,include
-from .views import DashboardKPIView,OrderLogsByOrderView, OrderDetailsByOrderView,OrdersByUserView,DashboardChartsView,OrderStatusList,BranchView,PartyView,DispatchLocationListView, SchemeProductView,UpdateOrderStatusView,PartyAddressesView,ProductFiltersView,ProductListView,PartyProductsView,CreateOrderView,OrderListView,RejectOrderView,ApproveOrderView,SchemeListView
+from .views import DashboardKPIView,OrderLogsByOrderView, OrderDetailsByOrderView,OrdersByUserView,DashboardChartsView,OrderStatusList,BranchView,PartyView,DispatchLocationListView, SchemeProductView,UpdateOrderStatusView,PartyAddressesView,ProductFiltersView,ProductListView,PartyProductsView,CreateOrderView,OrderListView,RejectOrderView,ApproveOrderView,SchemeListView, TemplatePartyListView, TemplateOrderListView
 
 urlpatterns=[
     path('scheme-products/', SchemeProductView.as_view(), name='scheme-products'),
@@ -24,5 +24,8 @@ urlpatterns=[
     path("orderdetailsbyid/<int:order_id>/",OrderDetailsByOrderView.as_view(),name="order-details-by-id"),
     path("<int:order_id>/orderdetails/",OrderDetailsByOrderView.as_view(),name="order-details-by-orderid"),
     path("ordersbyuser/<int:user_id>/",OrdersByUserView.as_view(),name="orders-by-user"),
+    path('templates/parties/', TemplatePartyListView.as_view(), name='template_parties'),
+    path('templates/orders/', TemplateOrderListView.as_view(), name='template_orders'),
+    
     
 ]

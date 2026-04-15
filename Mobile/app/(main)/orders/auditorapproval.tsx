@@ -291,7 +291,7 @@ export default function AuditorApprovalScreen() {
       setActionLoading({ id: selectedOrderId!, type: "reject" });
       await productService.updatestatus(
         selectedOrderId!,
-        "4",
+        "7",
         rejectReason,
       );
       setRejectModalVisible(false);

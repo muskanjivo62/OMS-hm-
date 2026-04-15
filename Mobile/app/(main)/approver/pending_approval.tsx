@@ -74,6 +74,10 @@ export default function PendingApprovalScreen() {
             ),
           );
 
+
+
+
+          
     if (categories.length === 0) return "-";
     if (categories.length <= 2) return categories.join(", ");
     return `${categories.slice(0, 2).join(", ")} +${categories.length - 2}`;

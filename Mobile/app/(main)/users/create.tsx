@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { View, StyleSheet,  Text,ScrollView, Alert, Role } from "react-native";
+import { View, StyleSheet, Text, ScrollView, Alert, Role } from "react-native";
 import {
   TextInput,
   Button,
- 
+
   Surface,
   HelperText,
 } from "react-native-paper";
@@ -21,6 +21,7 @@ import Dropdown from "@/src/components/common/DropdownProps";
 import { userService } from "@/src/services/user.service";
 import { router, useNavigation } from "expo-router";
 import StateWrapper from "@/src/components/common/StateWrapper";
+import { blue } from "react-native-reanimated/lib/typescript/Colors";
 
 export default function CreateUserScreen() {
   const navigation = useNavigation();
@@ -47,7 +48,7 @@ export default function CreateUserScreen() {
   const [companies, setCompanies] = useState<Company[]>();
   const [mainGroups, setMainGroups] = useState<MainGroup[]>();
   const [roles, setRoles] = useState<UserRole[]>([]);
-  
+
   const updateField = (field: string, value: string) => {
     setFormData({ ...formData, [field]: value });
     if (errors[field]) {
@@ -210,292 +211,293 @@ export default function CreateUserScreen() {
 
   return (
     <StateWrapper loading={dataLoading} error={error} onRetry={fetchMasterData}>
-    <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* Personal Info Section */}
-        <Surface style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionIndicator} />
-            <Text style={styles.sectionTitle}>PERSONAL INFORMATION</Text>
-          </View>
-
-          {/* Name */}
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Full Name *</Text>
-            <TextInput
-              value={formData.name}
-              onChangeText={(text) => updateField("name", text)}
-              mode="outlined"
-              placeholder="Enter full name"
-              style={styles.input}
-              outlineStyle={styles.inputOutline}
-              outlineColor={COLORS.border}
-              activeOutlineColor={COLORS.primary}
-              left={
-                <TextInput.Icon
-                  icon="account-outline"
-                  color={COLORS.textSecondary}
-                />
-              }
-              error={!!errors.name}
-            />
-            {errors.name ? (
-              <HelperText type="error" visible={true}>
-                {errors.name}
-              </HelperText>
-            ) : null}
-          </View>
-
-          {/* Email */}
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Email</Text>
-            <TextInput
-              value={formData.email}
-              onChangeText={(text) => updateField("email", text)}
-              mode="outlined"
-              placeholder="Enter email address"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              style={styles.input}
-              outlineStyle={styles.inputOutline}
-              outlineColor={COLORS.border}
-              activeOutlineColor={COLORS.primary}
-              left={
-                <TextInput.Icon
-                  icon="email-outline"
-                  color={COLORS.textSecondary}
-                />
-              }
-              error={!!errors.email}
-            />
-            {errors.email ? (
-              <HelperText type="error" visible={true}>
-                {errors.email}
-              </HelperText>
-            ) : null}
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Phone</Text>
-            <TextInput
-              value={formData.phone}
-              onChangeText={(text) => {
-                // Allow only numbers & max 10 digits
-                const numericText = text.replace(/[^0-9]/g, "");
-                if (numericText.length <= 10) {
-                  updateField("phone", numericText);
-                }
-              }}
-              mode="outlined"
-              placeholder="Enter phone number"
-              keyboardType="phone-pad"
-              maxLength={10}
-              style={styles.input}
-              outlineStyle={styles.inputOutline}
-              outlineColor={COLORS.border}
-              activeOutlineColor={COLORS.primary}
-              left={
-                <TextInput.Icon
-                  icon="phone-outline"
-                  color={COLORS.textSecondary}
-                />
-              }
-            />
-          </View>
-        </Surface>
-
-        {/* Login Credentials Section */}
-        <Surface style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionIndicator} />
-            <Text style={styles.sectionTitle}>LOGIN CREDENTIALS</Text>
-          </View>
-
-          {/* Username */}
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Username *</Text>
-            <TextInput
-              value={formData.username}
-              onChangeText={(text) => updateField("username", text)}
-              mode="outlined"
-              placeholder="Enter username"
-              autoCapitalize="none"
-              style={styles.input}
-              outlineStyle={styles.inputOutline}
-              outlineColor={COLORS.border}
-              activeOutlineColor={COLORS.primary}
-              left={<TextInput.Icon icon="at" color={COLORS.textSecondary} />}
-              error={!!errors.username}
-            />
-            <HelperText type="error" visible={!!errors.username}>
-              {errors.username}
-            </HelperText>
-          </View>
-
-          {/* Password */}
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Password *</Text>
-            <TextInput
-              value={formData.password}
-              onChangeText={(text) => updateField("password", text)}
-              mode="outlined"
-              placeholder="Enter password"
-              secureTextEntry={!showPassword}
-              style={styles.input}
-              outlineStyle={styles.inputOutline}
-              outlineColor={COLORS.border}
-              activeOutlineColor={COLORS.primary}
-              left={
-                <TextInput.Icon
-                  icon="lock-outline"
-                  color={COLORS.textSecondary}
-                />
-              }
-              right={
-                <TextInput.Icon
-                  icon={showPassword ? "eye-off-outline" : "eye-outline"}
-                  color={COLORS.textSecondary}
-                  onPress={() => setShowPassword(!showPassword)}
-                />
-              }
-              error={!!errors.password}
-            />
-            <HelperText type="error" visible={!!errors.password}>
-              {errors.password}
-            </HelperText>
-          </View>
-        </Surface>
-
-        {/* Organization Section */}
-        <Surface style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionIndicator} />
-            <Text style={styles.sectionTitle}>ORGANIZATION</Text>
-          </View>
-
-          {/* Role */}
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Role *</Text>
-
-            <View style={styles.selectRow}>
-              {roles.map((role) => {
-                const selected = formData.role === role.id.toString();
-
-                return (
-                  <Button
-                    key={role.id}
-                    mode={selected ? "contained" : "outlined"}
-                    onPress={() => updateField("role", role.id.toString())}
-                    style={[
-                      styles.selectButton,
-                      selected && styles.selectButtonActive,
-                    ]}
-                    labelStyle={[
-                      styles.selectButtonLabel,
-                      selected && styles.selectButtonLabelActive,
-                    ]}
-                    buttonColor={selected ? COLORS.primary : "transparent"}
-                  >
-                    {role.name.charAt(0).toUpperCase() + role.name.slice(1)}
-                  </Button>
-                );
-              })}
+      <View style={styles.container}>
+        <ScrollView
+          style={styles.scrollView}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {/* Personal Info Section */}
+          <Surface style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIndicator} />
+              <Text style={styles.sectionTitle}>PERSONAL INFORMATION</Text>
             </View>
 
-            <HelperText type="error" visible={!!errors.role}>
-              {errors.role}
-            </HelperText>
-          </View>
+            {/* Name */}
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>Full Name *</Text>
+              <TextInput
+                value={formData.name}
+                onChangeText={(text) => updateField("name", text)}
+                mode="outlined"
+                placeholder="Enter full name"
+                style={styles.input}
+                outlineStyle={styles.inputOutline}
+                outlineColor={COLORS.border}
+                activeOutlineColor={COLORS.primary}
+                left={
+                  <TextInput.Icon
+                    icon="account-outline"
+                    color={COLORS.textSecondary}
+                  />
+                }
+                error={!!errors.name}
+              />
+              {errors.name ? (
+                <HelperText type="error" visible={true}>
+                  {errors.name}
+                </HelperText>
+              ) : null}
+            </View>
 
-          {/* State */}
-          <View style={styles.field}>
-            <Dropdown
-              label="Company"
-              data={companyOptions}
-              value={formData.companies}
-              onChange={(value) => updateField("companies", value)}
-              placeholder="Select company..."
-              error={errors.company}
-              required
-              searchable={false}
-              icon="business-outline"
-            />
-          </View>
+            {/* Email */}
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>Email</Text>
+              <TextInput
+                value={formData.email}
+                onChangeText={(text) => updateField("email", text)}
+                mode="outlined"
+                placeholder="Enter email address"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                style={styles.input}
+                outlineStyle={styles.inputOutline}
+                outlineColor={COLORS.border}
+                activeOutlineColor={COLORS.primary}
+                left={
+                  <TextInput.Icon
+                    icon="email-outline"
+                    color={COLORS.textSecondary}
+                  />
+                }
+                error={!!errors.email}
+              />
+              {errors.email ? (
+                <HelperText type="error" visible={true}>
+                  {errors.email}
+                </HelperText>
+              ) : null}
+            </View>
 
-          <View style={styles.field}>
-            <MultiSelectDropdown
-              label="Main Group"
-              data={mainGroupOptions}
-              values={formData.mainGroup}
-              onChange={(values: any) => updateField("mainGroup", values)}
-              placeholder="Select main groups..."
-              icon="people-outline"
-            />
-          </View>
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>Phone</Text>
+              <TextInput
+                value={formData.phone}
+                onChangeText={(text) => {
+                  // Allow only numbers & max 10 digits
+                  const numericText = text.replace(/[^0-9]/g, "");
+                  if (numericText.length <= 10) {
+                    updateField("phone", numericText);
+                  }
+                }}
+                mode="outlined"
+                placeholder="Enter phone number"
+                keyboardType="phone-pad"
+                maxLength={10}
+                style={styles.input}
+                outlineStyle={styles.inputOutline}
+                outlineColor={COLORS.border}
+                activeOutlineColor={COLORS.primary}
+                left={
+                  <TextInput.Icon
+                    icon="phone-outline"
+                    color={COLORS.textSecondary}
+                  />
+                }
+              />
+            </View>
+          </Surface>
 
-          <View style={styles.field}>
-            <MultiSelectDropdown
-              label="State"
-              data={stateOptions}
-              values={formData.state}
-              onChange={(values: any) => updateField("state", values)}
-              placeholder="Select states..."
-              icon="location-outline"
-            />
-          </View>
-        </Surface>
+          {/* Login Credentials Section */}
+          <Surface style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIndicator} />
+              <Text style={styles.sectionTitle}>LOGIN CREDENTIALS</Text>
+            </View>
 
-        {/* Spacer for bottom bar */}
-        <View style={{ height: 100 }} />
-      </ScrollView>
+            {/* Username */}
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>Username *</Text>
+              <TextInput
+                value={formData.username}
+                onChangeText={(text) => updateField("username", text)}
+                mode="outlined"
+                placeholder="Enter username"
+                autoCapitalize="none"
+                style={styles.input}
+                outlineStyle={styles.inputOutline}
+                outlineColor={COLORS.border}
+                activeOutlineColor={COLORS.primary}
+                left={<TextInput.Icon icon="at" color={COLORS.textSecondary} />}
+                error={!!errors.username}
+              />
+              <HelperText type="error" visible={!!errors.username}>
+                {errors.username}
+              </HelperText>
+            </View>
 
-      {/* Bottom Bar */}
-      <View style={styles.bottomBar}>
-        <Button
-          mode="outlined"
-          onPress={() =>
-            setFormData({
-              name: "",
-              username: "",
-              password: "",
-              email: "",
-              phone: "",
-              role: "",
-              companies: null,
-              mainGroup: [],
-              state: [],
-            })
-          }
-          style={styles.btnClear}
-          labelStyle={styles.btnClearLabel}
-        >
-          Clear
-        </Button>
+            {/* Password */}
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>Password *</Text>
+              <TextInput
+                value={formData.password}
+                onChangeText={(text) => updateField("password", text)}
+                mode="outlined"
+                placeholder="Enter password"
+                secureTextEntry={!showPassword}
+                style={styles.input}
+                outlineStyle={styles.inputOutline}
+                outlineColor={COLORS.border}
+                activeOutlineColor={COLORS.primary}
+                left={
+                  <TextInput.Icon
+                    icon="lock-outline"
+                    color={COLORS.textSecondary}
+                  />
+                }
+                right={
+                  <TextInput.Icon
+                    icon={showPassword ? "eye-off-outline" : "eye-outline"}
+                    color={COLORS.textSecondary}
+                    onPress={() => setShowPassword(!showPassword)}
+                  />
+                }
+                error={!!errors.password}
+              />
+              <HelperText type="error" visible={!!errors.password}>
+                {errors.password}
+              </HelperText>
+            </View>
+          </Surface>
 
-        <LinearGradient
-          colors={GRADIENTS.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.btnSubmitGradient}
-        >
+          {/* Organization Section */}
+          <Surface style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIndicator} />
+              <Text style={styles.sectionTitle}>ORGANIZATION</Text>
+            </View>
+
+            {/* Role */}
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>Role *</Text>
+
+              <View style={styles.selectRow}>
+                {roles.map((role) => {
+                  const selected = formData.role === role.id.toString();
+
+                  return (
+                    <Button
+                      key={role.id}
+                      mode={selected ? "contained" : "outlined"}
+                      onPress={() => updateField("role", role.id.toString())}
+                      style={[
+                        styles.selectButton,
+                        selected && styles.selectButtonActive,
+                      ]}
+                      labelStyle={[
+                        styles.selectButtonLabel,
+                        selected && styles.selectButtonLabelActive,
+                      ]}
+                      buttonColor={selected ? COLORS.primary : "transparent"}
+                    >
+                      {role.name.charAt(0).toUpperCase() + role.name.slice(1)}
+                    </Button>
+                  );
+                })}
+              </View>
+
+              <HelperText type="error" visible={!!errors.role}>
+                {errors.role}
+              </HelperText>
+            </View>
+
+            {/* State */}
+            <View style={styles.field}>
+              <Dropdown
+                label="Company"
+                data={companyOptions}
+                value={formData.companies}
+                onChange={(value) => updateField("companies", value)}
+                placeholder="Select company..."
+                error={errors.company}
+                required
+                searchable={false}
+                icon="business-outline"
+              />
+            </View>
+
+            <View style={styles.field}>
+              <MultiSelectDropdown
+                label="Main Group"
+                data={mainGroupOptions}
+                values={formData.mainGroup}
+                onChange={(values: any) => updateField("mainGroup", values)}
+                placeholder="Select main groups..."
+                icon="people-outline"
+              />
+            </View>
+
+            <View style={styles.field}>
+              <MultiSelectDropdown
+                label="State"
+                data={stateOptions}
+                values={formData.state}
+                onChange={(values: any) => updateField("state", values)}
+                placeholder="Select states..."
+                icon="location-outline"
+              />
+            </View>
+          </Surface>
+          
+
+          {/* Spacer for bottom bar */}
+          <View style={{ height: 100 }} />
+        </ScrollView>
+
+        {/* Bottom Bar */}
+        <View style={styles.bottomBar}>
           <Button
-            mode="contained"
-            onPress={handleSubmit}
-            loading={loading}
-            disabled={loading}
-            style={styles.btnSubmit}
-            labelStyle={styles.btnSubmitLabel}
-            buttonColor="transparent">
-            {loading ? "Creating..." : "Create User"}
+            mode="outlined"
+            onPress={() =>
+              setFormData({
+                name: "",
+                username: "",
+                password: "",
+                email: "",
+                phone: "",
+                role: "",
+                companies: null,
+                mainGroup: [],
+                state: [],
+              })
+            }
+            style={styles.btnClear}
+            labelStyle={styles.btnClearLabel}
+          >
+            Clear
           </Button>
-        </LinearGradient>
 
+          <LinearGradient
+            colors={GRADIENTS.primary}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.btnSubmitGradient}
+          >
+            <Button
+              mode="contained"
+              onPress={handleSubmit}
+              loading={loading}
+              disabled={loading}
+              style={styles.btnSubmit}
+              labelStyle={styles.btnSubmitLabel}
+              buttonColor="transparent">
+              {loading ? "Creating..." : "Create User"}
+            </Button>
+          </LinearGradient>
+
+        </View>
       </View>
-    </View>
     </StateWrapper>
   );
 
@@ -555,7 +557,7 @@ const styles = StyleSheet.create({
   inputOutline: {
     borderRadius: RADIUS.md,
     borderWidth: 1.5,
-    color:COLORS.black
+    color: COLORS.black
   },
   selectRow: {
     flexDirection: "row",

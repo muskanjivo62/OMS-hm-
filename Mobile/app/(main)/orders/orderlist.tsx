@@ -296,6 +296,9 @@ export default function BillingOrderList() {
 
         if (Platform.OS === "web") {
           window.alert("Order approved");
+          await productService.updatestatus(selectedOrderId!, "9", "Approved by SAP"  );
+
+
         } else {
           Alert.alert("Success", "Order approved");
         }

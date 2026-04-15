@@ -2,7 +2,7 @@ from urllib import request
 from django.shortcuts import render
 import re
 from .serializers import SchemeProductSerializer,OrderDetailSerializer, OrderListByUserIdSerializer,OrdersLogSerializer,OrderStatusUpdateSerializer, DispatchLocationSerializer,BranchSerializer, PartyAddressSerializer,ProductSerializer,CreateOrderSerializer
-from .models import PartyProductAssignment,OrdersLog,Parties, Branches, DispatchLocation, UserPartyAssignment, PartyAddress,ProductDetails,Order,OrderItem,OrderStatus,log_order_action
+from .models import Template,PartyProductAssignment,OrdersLog,Parties, Branches, DispatchLocation, UserPartyAssignment, PartyAddress,ProductDetails,Order,OrderItem,OrderStatus,log_order_action
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
@@ -603,6 +603,27 @@ class CreateOrderView(APIView):
                 order.save()
             log_order_action(order, 'Auditor Approval', user=None)
 
+        # Auto-save order as a template for the user (only if not a duplicate)
+        if user:
+            card_code = data.get('card_code', '')
+            # Naye order de items da signature (Item code + Quantity) banawange
+            new_items_signature = {(item.get('item_code', ''), _to_float(item.get('qty', 0))) for item in items}
+            
+            is_duplicate = False
+            existing_templates = Template.objects.filter(
+                user=user, 
+                order__card_code=card_code
+            ).prefetch_related('order__items')
+            
+            for t in existing_templates:
+                temp_items_signature = {(i.item_code, float(i.qty)) for i in t.order.items.all()}
+                if new_items_signature == temp_items_signature:
+                    is_duplicate = True
+                    break
+                    
+            if not is_duplicate:
+                Template.objects.create(user=user, order=order)
+
         return Response({
             'id': order.id,
             'order_number': order.order_number,
@@ -970,3 +991,46 @@ class OrderListView(APIView):
             })
 
         return Response(data)  
+
+class TemplatePartyListView(APIView):
+    permission_classes = [IsAuthenticated]
+        
+    def get(self, request):
+      
+        templates = Template.objects.filter(user=request.user).select_related('order')
+        
+        parties_dict = {}
+        for t in templates:
+            card_code = t.order.card_code
+            if card_code not in parties_dict:
+                parties_dict[card_code] = {
+                    "label": f"{t.order.card_name}",
+                    # "label": f"{t.order.card_name} ({card_code})",
+                    "value": card_code
+                }
+        
+        return Response(list(parties_dict.values()), status=status.HTTP_200_OK)
+
+
+class TemplateOrderListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        card_code = request.query_params.get('card_code')
+        if not card_code:
+            return Response({"error": "card_code is required"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        templates = Template.objects.filter(
+            user=request.user, 
+            order__card_code=card_code
+        ).select_related('order').order_by('-created_at')
+        
+        orders_data = []
+        for t in templates:
+            date_str = t.order.created_at.strftime('%d-%b-%Y') if t.order.created_at else 'Unknown Date'
+            orders_data.append({
+                "label": f"Order #{t.order.order_number} ({date_str}) - ₹{t.order.total_amount}",
+                "value": t.order.id
+            })
+            
+        return Response(orders_data, status=status.HTTP_200_OK)

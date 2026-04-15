@@ -116,7 +116,7 @@ const handleRetry = () => setRetryCount((prev) => prev + 1);
           const [pending, approved, rejected] = await Promise.all([
             productService.getOrders(0, "10"),
             productService.getOrders(0, "3"),
-            productService.getOrders(0, "4")
+            productService.getOrders(0, "7")
           ]);
           if (isMounted) {
             const pLen = filterOrders(pending).length;
@@ -140,7 +140,7 @@ const handleRetry = () => setRetryCount((prev) => prev + 1);
           const [pending3, pending5, approved, rejected] = await Promise.all([
             productService.getOrders(0, "3"),
             productService.getOrders(0, "5"),
-            productService.getOrders(0, "6"),
+            productService.getOrders(0, "9"),
             productService.getOrders(0, "8")
           ]);
           if (isMounted) {
