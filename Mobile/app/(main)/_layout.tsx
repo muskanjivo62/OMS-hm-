@@ -22,8 +22,10 @@ export default function MainLayout() {
     "approver/pending_approval": ["approver"],
     "orders/ordertracking": ["manager"],
     "orders/auditorapproval": ["auditor"],
+    "users/allUsers": ["admin"],
+    "users/addScheme": ["admin"],
   };
-  
+
   const visibleStyle = {
     borderRadius: RADIUS.md,
     marginHorizontal: 8,
@@ -69,7 +71,8 @@ export default function MainLayout() {
                     }
                   }
                 }}
-                style={{ marginLeft: 12 }}>
+                style={{ marginLeft: 12 }}
+              >
                 <Ionicons
                   name={isDashboard ? "menu-outline" : "arrow-back-outline"}
                   size={24}
@@ -78,7 +81,8 @@ export default function MainLayout() {
               </TouchableOpacity>
             ),
           };
-        }}>
+        }}
+      >
         <Drawer.Screen
           name="dashboard"
           options={{
@@ -105,7 +109,6 @@ export default function MainLayout() {
               : hiddenStyle,
           }}
         />
-               
         <Drawer.Screen
           name="orders/orderlist"
           options={{
@@ -119,7 +122,6 @@ export default function MainLayout() {
               : hiddenStyle,
           }}
         />
-
         <Drawer.Screen
           name="users/create"
           options={{
@@ -133,7 +135,40 @@ export default function MainLayout() {
               : hiddenStyle,
           }}
         />
-
+        <Drawer.Screen
+          name="users/allUsers"
+          options={{
+            drawerLabel: "All Users",
+            title: "All Users",
+            drawerIcon: ({ color }) => (
+              <Ionicons name="people-outline" size={22} color={color} />
+            ),
+            drawerItemStyle: isVisible("users/allUsers")
+              ? visibleStyle
+              : hiddenStyle,
+          }}
+        />{" "}
+        
+        <Drawer.Screen
+          name="users/addScheme"
+          options={{
+            drawerLabel: "Add Scheme",
+            title: "All Schemes",
+            drawerIcon: ({ color }) => (
+              <Ionicons name="people-outline" size={22} color={color} />
+            ),
+            drawerItemStyle: isVisible("users/addScheme")
+              ? visibleStyle
+              : hiddenStyle,
+          }}
+        />
+        <Drawer.Screen
+          name="users/editUser"
+          options={{
+            title: "Edit User",
+            drawerItemStyle: { display: "none" },
+          }}
+        />
         <Drawer.Screen
           name="sap/sap-sync"
           options={{
@@ -147,7 +182,6 @@ export default function MainLayout() {
               : hiddenStyle,
           }}
         />
-
         <Drawer.Screen
           name="sap/party-assignment"
           options={{
@@ -161,7 +195,6 @@ export default function MainLayout() {
               : hiddenStyle,
           }}
         />
-          
         <Drawer.Screen
           name="sap/party-product-assignment"
           options={{
@@ -175,14 +208,12 @@ export default function MainLayout() {
               : hiddenStyle,
           }}
         />
-
         <Drawer.Screen
           name="orders/OrderFlow"
           options={{
             drawerItemStyle: { display: "none" },
           }}
         />
-
         <Drawer.Screen
           name="orders/orderdetails"
           options={{
@@ -190,7 +221,6 @@ export default function MainLayout() {
             drawerItemStyle: { display: "none" },
           }}
         />
-
         <Drawer.Screen
           name="orders/orderprogress"
           options={{
@@ -198,7 +228,6 @@ export default function MainLayout() {
             drawerItemStyle: { display: "none" },
           }}
         />
-
         <Drawer.Screen
           name="orders/ordertracking"
           options={{
@@ -212,7 +241,6 @@ export default function MainLayout() {
               : hiddenStyle,
           }}
         />
-
         <Drawer.Screen
           name="approver/pending_approval"
           options={{
@@ -226,7 +254,6 @@ export default function MainLayout() {
               : hiddenStyle,
           }}
         />
-
         <Drawer.Screen
           name="orders/auditorapproval"
           options={{

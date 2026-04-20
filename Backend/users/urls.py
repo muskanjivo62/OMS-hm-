@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import LoginView,PartyUsersView,AssignPartiesView, ProfileView,StateListView,UserPartiesView,UpdateProductRateView,RemoveProductFromPartyView,RemovePartyAssignmentView,PartyProductsView,AssignProductToPartyView,BulkAssignProductsToPartyView,UserListForAssignmentView,CompanyListView,MainGroupListView,CreateUserView,RoleListView
+from .views import LoginView,PartyUsersView,AssignPartiesView, ProfileView,StateListView,UserPartiesView,UpdateProductRateView,RemoveProductFromPartyView,RemovePartyAssignmentView,PartyProductsView,AssignProductToPartyView,BulkAssignProductsToPartyView,UserListForAssignmentView,CompanyListView,MainGroupListView,CreateUserView,RoleListView,UserDetailView
 from django.views.decorators.csrf import csrf_exempt
 
 
@@ -15,6 +15,8 @@ urlpatterns = [
     path('users/create/', CreateUserView.as_view(), name='create-user'),
     path('roles/', RoleListView.as_view(), name='roles-list'),
     path('users/list/', UserListForAssignmentView.as_view(), name='users-list'),
+    path('users/<int:user_id>/', UserDetailView.as_view(), name='user-detail'),
+
 
     # User-Party assignment
     path('users/<int:user_id>/parties/', UserPartiesView.as_view(), name='user-parties'),

@@ -2,13 +2,47 @@ from rest_framework import serializers
 from .models import Parties,DispatchLocation,ProductDetails,OrderItem,Branches,OrdersLog,Order
 from users.models import SchemeProduct
 from sap_sync.models import PartyAddress as SapPartyAddress
+from sap_sync.models import Product as SapProduct
 
+def get_scheme_item_code_raw(scheme_id):
+    if not scheme_id:
+        return None
+
+    return (
+        SchemeProduct.objects
+        .filter(scheme_id=scheme_id)
+        .values_list('item_code', flat=True)
+        .first()
+    )
 class SchemeProductSerializer(serializers.ModelSerializer):
     state_name = serializers.CharField(source='state.name', read_only=True)
-    product_id = serializers.IntegerField(source='item_code_id', read_only=True)
-    item_code = serializers.CharField(source='item_code.item_code', read_only=True)
-    item_name = serializers.CharField(source='item_code.item_name', read_only=True)
+    product_id = serializers.SerializerMethodField()
+    item_name = serializers.SerializerMethodField()
+    sal_factor2 = serializers.SerializerMethodField()
+    sal_pack_unit = serializers.SerializerMethodField()
 
+    def _get_product(self, obj):
+        item_code = getattr(obj, 'item_code', None)
+        if not item_code:
+            return None
+        return SapProduct.objects.filter(item_code=item_code).order_by('id').first()
+
+    def get_product_id(self, obj):
+        product = self._get_product(obj)
+        return product.id if product else None
+
+    def get_item_name(self, obj):
+        product = self._get_product(obj)
+        return product.item_name if product else None
+
+    def get_sal_factor2(self, obj):
+        product = self._get_product(obj)
+        return product.sal_factor2 if product else None
+
+    def get_sal_pack_unit(self, obj):
+        product = self._get_product(obj)
+        return product.sal_pack_unit if product else None
+    
     class Meta:
         model = SchemeProduct
         fields = [
@@ -16,12 +50,17 @@ class SchemeProductSerializer(serializers.ModelSerializer):
             'scheme_name',
             'is_active',
             'state',
-            'state_name',
+            'state_code',
             'product_id',
             'item_code',
             'item_name',
+            'sal_factor2',
+            'sal_pack_unit',
         ]
    
+
+
+
 
 class PartiesSerializer(serializers.ModelSerializer):
     class Meta:
@@ -119,11 +158,38 @@ class OrdersLogSerializer(serializers.ModelSerializer):
         ]
 
 class OrderItemSerializer(serializers.ModelSerializer):
-    scheme_name = serializers.CharField(source='scheme.scheme_name', read_only=True, default=None)
+    scheme_id = serializers.IntegerField(read_only=True, allow_null=True)
+    scheme_name = serializers.SerializerMethodField()
+    scheme_item_code = serializers.SerializerMethodField()
+    is_scheme_visible = serializers.SerializerMethodField()
+
+    def get_scheme_name(self, obj):
+        raw_scheme_id = getattr(obj, 'scheme_id', None)
+        if not raw_scheme_id:
+            return None
+        return (
+            SchemeProduct.objects
+            .filter(scheme_id=raw_scheme_id)
+            .values_list('scheme_name', flat=True)
+            .first()
+        )
+
+    def get_scheme_item_code(self, obj):
+        raw_scheme_id = getattr(obj, 'scheme_id', None)
+        if not raw_scheme_id:
+            return None
+        return get_scheme_item_code_raw(raw_scheme_id)
+
+    def get_is_scheme_visible(self, obj):
+        raw_scheme_id = getattr(obj, 'scheme_id', None)
+        scheme_qty = getattr(obj, 'qty_scheme', 0) or 0
+        return bool(getattr(obj, 'is_scheme_visible', False) or (raw_scheme_id and scheme_qty > 0))
 
     class Meta:
         model = OrderItem
         fields = "__all__"
+
+
 
 
 class OrderDetailSerializer(serializers.ModelSerializer):
@@ -135,3 +201,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = "__all__"
+class CreateSchemeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SchemeProduct
+        fields = ["scheme_name", "item_code", "state_code"]

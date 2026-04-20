@@ -1,7 +1,7 @@
 from urllib import request
 from django.shortcuts import render
 import re
-from .serializers import SchemeProductSerializer,OrderDetailSerializer, OrderListByUserIdSerializer,OrdersLogSerializer,OrderStatusUpdateSerializer, DispatchLocationSerializer,BranchSerializer, PartyAddressSerializer,ProductSerializer,CreateOrderSerializer
+from .serializers import SchemeProductSerializer,OrderDetailSerializer, OrderListByUserIdSerializer,OrdersLogSerializer,OrderStatusUpdateSerializer, DispatchLocationSerializer,BranchSerializer, PartyAddressSerializer,ProductSerializer,CreateOrderSerializer,CreateSchemeSerializer
 from .models import Template,PartyProductAssignment,OrdersLog,Parties, Branches, DispatchLocation, UserPartyAssignment, PartyAddress,ProductDetails,Order,OrderItem,OrderStatus,log_order_action
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -261,10 +261,13 @@ class PartyProductsView(APIView):
                 'sal_pack_unit': getattr(product, 'sal_pack_unit', None),
                 'brand': getattr(product, 'brand', None),
                 'variety': getattr(product, 'variety', None),
+                'combo_scheme_id': assignment.scheme_id,
+                'combo_scheme_name': assignment.scheme.scheme_name if assignment.scheme else None,
             })
 
         return Response(rows)
-    
+
+
 # class PartyProductsView(APIView):
 #     permission_classes = [AllowAny]
 #     def get(self, request, card_code):
@@ -496,6 +499,100 @@ class CreateOrderView(APIView):
             except (TypeError, ValueError):
                 return float(default)
 
+        def _to_bool(value):
+            if isinstance(value, bool):
+                return value
+            if isinstance(value, str):
+                return value.strip().lower() in {"1", "true", "yes", "on"}
+            if value in (None, ""):
+                return False
+            return bool(value)
+
+        # ── Edit mode: order_id in payload means update existing order ──────
+        order_id = request.data.get('order_id')
+        if order_id:
+            order = get_object_or_404(Order, id=int(order_id))
+            serializer = CreateOrderSerializer(data=request.data)
+            if not serializer.is_valid():
+                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            data = serializer.validated_data
+            items = data.pop('items', [])
+            order_remarks = request.data.get('remarks', data.get('remarks', ''))
+            if not items:
+                return Response({'error': 'At least one item is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+            order.card_code = data.get('card_code', order.card_code)
+            order.card_name = data.get('card_name', order.card_name)
+            order.bill_to_id = data.get('bill_to_id') or order.bill_to_id
+            order.bill_to_address = data.get('bill_to_address', order.bill_to_address)
+            order.ship_to_id = data.get('ship_to_id') or order.ship_to_id
+            order.ship_to_address = data.get('ship_to_address', order.ship_to_address)
+            order.dispatch_from_id = data.get('dispatch_from_id') or order.dispatch_from_id
+            order.dispatch_from_name = data.get('dispatch_from_name', order.dispatch_from_name)
+            order.company = data.get('company', order.company)
+            order.po_number = data.get('po_number', order.po_number)
+            order.delivery_date = data.get('delivery_date') or order.delivery_date
+            order.remarks = order_remarks
+
+            order.items.all().delete()
+
+            needs_approval = False
+            flagged_items = []
+            for item in items:
+                scheme_id = item.get('scheme_id') or item.get('scheme')
+                scheme_obj = None
+                scheme_qty = _to_float(item.get('scheme_qty', 0))
+                if scheme_id:
+                    try:
+                        scheme_obj = SchemeProduct.objects.get(scheme_id=int(scheme_id))
+                    except (SchemeProduct.DoesNotExist, ValueError, TypeError):
+                        scheme_obj = None
+                OrderItem.objects.create(
+                    order=order,
+                    item_code=item.get('item_code', ''),
+                    item_name=item.get('item_name', ''),
+                    category=item.get('category', ''),
+                    brand=item.get('brand', ''),
+                    variety=item.get('variety', ''),
+                    item_type=item.get('item_type', ''),
+                    qty=_to_float(item.get('qty', 0)),
+                    pcs=_to_float(item.get('pcs', 0)),
+                    boxes=_to_float(item.get('boxes', 0)),
+                    ltrs=_to_float(item.get('ltrs', 0)),
+                    basic_price=_to_float(item.get('basic_price', 0)),
+                    market_price=_to_float(item.get('market_price', 0)),
+                    total=_to_float(item.get('total', 0)),
+                    tax_rate=_to_float(item.get('tax_rate', 0)),
+                    scheme=scheme_obj,
+                    qty_scheme=scheme_qty,
+                    is_scheme_visible=_to_bool(item.get('is_scheme_visible')) or bool(scheme_obj and scheme_qty > 0),
+                )
+                bp = _to_float(item.get('basic_price', 0))
+                mp = _to_float(item.get('market_price', 0))
+                rate_approval_reason = _get_rate_approval_reason(item, bp, mp)
+                if rate_approval_reason:
+                    needs_approval = True
+                    flagged_items.append(rate_approval_reason)
+
+            order.total_amount = sum(_to_float(item.get('total', 0)) for item in items)
+            next_status = get_status('Rate Approval') if needs_approval else get_status('Auditor Approval')
+            if next_status:
+                order.status = next_status
+            order.save()
+
+            user = request.user if request.user.is_authenticated else None
+            log_order_action(order, 'Rate Approval' if needs_approval else 'Auditor Approval', user=user)
+
+            return Response({
+                'id': order.id,
+                'order_number': order.order_number,
+                'total_amount': str(order.total_amount),
+                'status': order.status.name if order.status else '',
+                'needs_approval': needs_approval,
+                'message': 'Order updated and sent for rate approval' if needs_approval else 'Order updated and sent to auditor',
+            }, status=status.HTTP_200_OK)
+        # ── End edit mode ────────────────────────────────────────────────────
+
         serializer = CreateOrderSerializer(data=request.data)
 
         if not serializer.is_valid():
@@ -547,13 +644,13 @@ class CreateOrderView(APIView):
             remarks=order_remarks
         )   
         
-        # Create order items + price check
         needs_approval = False
         flagged_items = []
 
         for item in items:
             scheme_id = item.get('scheme_id') or item.get('scheme')
             scheme_obj = None
+            scheme_qty = _to_float(item.get('scheme_qty', 0))
             if scheme_id:
                 try:
                     scheme_obj = SchemeProduct.objects.get(scheme_id=int(scheme_id))
@@ -577,14 +674,16 @@ class CreateOrderView(APIView):
                 total=_to_float(item.get('total', 0)),
                 tax_rate=_to_float(item.get('tax_rate', 0)),
                 scheme=scheme_obj,
-                qty_scheme=_to_float(item.get('scheme_qty', 0)),
+                qty_scheme=scheme_qty,
+                is_scheme_visible=_to_bool(item.get('is_scheme_visible')) or bool(scheme_obj and scheme_qty > 0),
             )
 
             bp = _to_float(item.get('basic_price', 0))
             mp = _to_float(item.get('market_price', 0))
-            if mp > 0 and mp < bp:
+            rate_approval_reason = _get_rate_approval_reason(item, bp, mp)
+            if rate_approval_reason:
                 needs_approval = True
-                flagged_items.append(f"{item.get('item_name')}: Market ₹{mp} < Basic ₹{bp}")
+                flagged_items.append(rate_approval_reason)
 
         # Log: Order created
         log_order_action(order, 'Order Created', user=user)
@@ -603,27 +702,6 @@ class CreateOrderView(APIView):
                 order.save()
             log_order_action(order, 'Auditor Approval', user=None)
 
-        # Auto-save order as a template for the user (only if not a duplicate)
-        if user:
-            card_code = data.get('card_code', '')
-            # Naye order de items da signature (Item code + Quantity) banawange
-            new_items_signature = {(item.get('item_code', ''), _to_float(item.get('qty', 0))) for item in items}
-            
-            is_duplicate = False
-            existing_templates = Template.objects.filter(
-                user=user, 
-                order__card_code=card_code
-            ).prefetch_related('order__items')
-            
-            for t in existing_templates:
-                temp_items_signature = {(i.item_code, float(i.qty)) for i in t.order.items.all()}
-                if new_items_signature == temp_items_signature:
-                    is_duplicate = True
-                    break
-                    
-            if not is_duplicate:
-                Template.objects.create(user=user, order=order)
-
         return Response({
             'id': order.id,
             'order_number': order.order_number,
@@ -635,14 +713,40 @@ class CreateOrderView(APIView):
             'message': 'Order sent for approval' if needs_approval else 'Order sent to auditor approval',
         }, status=status.HTTP_201_CREATED)
         
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 class SchemeListView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
         from users.models import SchemeProduct
-        state_id = request.query_params.get('state_id', 1)
-        schemes = SchemeProduct.objects.filter(is_active=True, state_id=state_id).distinct().values('scheme_id', 'scheme_name')
+        state_code = request.query_params.get('state_code')
+        queryset = SchemeProduct.objects.filter(is_active=True)
+
+        if state_code:
+            filtered_queryset = queryset.filter(state_code=state_code)
+            print(f"Filtering schemes for state_code={state_code}, found {filtered_queryset} schemes")
+            queryset = filtered_queryset 
+            print(f"After filtering, using {queryset} schemes for response")
+
+        schemes = queryset.order_by('scheme_name', 'scheme_id','state_code').values('scheme_id', 'scheme_name','state_code').distinct()
         return Response(list(schemes))
+
+
 
 class OrderStatusList(APIView):
     permission_classes = [AllowAny]
@@ -655,21 +759,25 @@ class SchemeProductView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        queryset = SchemeProduct.objects.select_related('state', 'item_code').filter(is_active=True)
+        queryset = SchemeProduct.objects.select_related('state').filter(is_active=True)
 
-        state_id = request.query_params.get('state_id')
+        state_code = request.query_params.get('state_code')
         product_id = request.query_params.get('product_id')
         item_code = request.query_params.get('item_code')
         scheme_id = request.query_params.get('scheme_id')
+        scheme_name = request.query_params.get('scheme_name')
 
         if scheme_id:
             queryset = queryset.filter(scheme_id=scheme_id)
-        if state_id:
-            queryset = queryset.filter(state_id=state_id)
+        if scheme_name:
+            queryset = queryset.filter(scheme_name=scheme_name)
+        if state_code:
+            queryset = queryset.filter(state__state_code=state_code)
         if product_id:
-            queryset = queryset.filter(item_code_id=product_id)
+            product = SapProduct.objects.filter(id=product_id).only('item_code').first()
+            queryset = queryset.filter(item_code=product.item_code) if product else queryset.none()
         if item_code:
-            queryset = queryset.filter(item_code__item_code=item_code)
+            queryset = queryset.filter(item_code=item_code)
 
         serializer = SchemeProductSerializer(queryset.order_by('scheme_name', 'scheme_id'), many=True)
         return Response({
@@ -677,6 +785,20 @@ class SchemeProductView(APIView):
             'data': serializer.data,
             'total': len(serializer.data),
         })
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 class BranchView(APIView):
     permission_classes = [AllowAny]
@@ -1034,3 +1156,33 @@ class TemplateOrderListView(APIView):
             })
             
         return Response(orders_data, status=status.HTTP_200_OK)
+class CreateSchemeView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = CreateSchemeSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                'success': True,
+                'message': 'Scheme created successfully',
+                'data': serializer.data
+            }, status=status.HTTP_201_CREATED)
+
+        return Response({
+            'success': False,
+            'message': 'Failed to create scheme',
+            'errors': serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    permission_classes = [AllowAny]
+
+
+
+
+
+
+
+
+

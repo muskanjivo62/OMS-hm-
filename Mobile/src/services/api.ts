@@ -163,6 +163,30 @@ post: async (endpoint: string, body: object, token?: string): Promise<any> => {
 },
 
 
+put: async (endpoint: string, body: object, token?: string): Promise<any> => {
+
+  if (!token) {
+    try {
+      token = (await storage.getAccessToken()) || undefined;
+    } catch (error) {
+      console.log('Error retrieving token:', error);
+    }
+  }
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  return requestWithFallback(endpoint, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(body),
+    });
+},
+
 //   delete: async (endpoint: string, token?: string): Promise<any> => {
 //   const headers: Record<string, string> = {
 //     'Content-Type': 'application/json',

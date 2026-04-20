@@ -93,6 +93,10 @@ export const orderService = {
     return await api.get(`/orders/ordersbyuser/${userdata.id}/`);
     // return await api.get(`/orders/list/?user_id=${userdata.id}`);
   },
+  
+addScheme: async (payload: { scheme_name: string; item_code: string,state_code:string }) => {
+  const response = await api.post('/orders/create_scheme', payload);
+}
 
 };
 
@@ -300,5 +304,7 @@ export const productService = {
   sapApproveOrder: async (order: ApproveOr): Promise<any> => {
     return await api.post(`/sap/approve-order/`, order);
   },
+  
+  
 
 };

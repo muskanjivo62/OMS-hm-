@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth import authenticate
-from .models import User, Company, MainGroup, State, UserRole, SchemeProduct
+from .models import User, Company, MainGroup, State, UserRole, SchemeProduct, UserState
 
 class SchemeProductSerializer(serializers.ModelSerializer):
     class Meta:
@@ -30,6 +30,7 @@ class StateSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     company = serializers.SerializerMethodField()
     main_group = serializers.SerializerMethodField()
+    main_groups = serializers.SerializerMethodField()
     state = serializers.SerializerMethodField()
     states = serializers.SerializerMethodField()
     role = serializers.CharField(source='role.name', read_only=True)
@@ -40,8 +41,11 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'name', 'username', 'email', 'phone',
-            'role','role_display', 'company', 'main_group', 'state', 'states', 'is_active'
+            'role','role_display', 'company', 'main_group', 'main_groups', 'state', 'states', 'is_active', 'password'
         ]
+        extra_kwargs = {
+            'password': {'read_only': True}
+        }
 
     def get_company(self, obj):
         if not obj.company:
@@ -52,6 +56,16 @@ class UserSerializer(serializers.ModelSerializer):
         if not obj.main_group:
             return None
         return MainGroupSerializer(obj.main_group).data
+
+    def get_main_groups(self, obj):
+        assigned_groups = obj.main_groups.all()
+        if assigned_groups:
+            return MainGroupSerializer(assigned_groups, many=True).data
+            
+        if obj.main_group:
+            return [MainGroupSerializer(obj.main_group).data]
+            
+        return []
 
     def get_state(self, obj):
         if not obj.state:
@@ -105,6 +119,8 @@ class CreateUserSerializer(serializers.Serializer):
     company = serializers.PrimaryKeyRelatedField(queryset=Company.objects.all(), required=False, allow_null=True)
     main_group = serializers.PrimaryKeyRelatedField(queryset=MainGroup.objects.all(), required=False, allow_null=True)
     state = serializers.PrimaryKeyRelatedField(queryset=State.objects.all(), required=False, allow_null=True)
+    main_groups = serializers.PrimaryKeyRelatedField(queryset=MainGroup.objects.all(), required=False, allow_null=True, many=True)
+    states = serializers.PrimaryKeyRelatedField(queryset=State.objects.all(), required=False, allow_null=True, many=True)
 
     def validate_username(self, value):
         if User.objects.filter(username=value).exists():
@@ -116,10 +132,94 @@ class CreateUserSerializer(serializers.Serializer):
             raise serializers.ValidationError('Email already exists')
         return value    
 
+    
     def create(self, validated_data):
         password = validated_data.pop('password')
+        main_groups = validated_data.pop('main_groups', [])
+        states_list = validated_data.pop('states', [])
+
+        if main_groups and not validated_data.get('main_group'):
+            validated_data['main_group'] = main_groups[0]
+        if states_list and not validated_data.get('state'):
+            validated_data['state'] = states_list[0]
+
         user = User.objects.create(**validated_data)
         user.set_password(password)
         user.save()
+
+        if main_groups:
+            user.main_groups.set(main_groups)
+
+        if states_list:
+            existing_state_ids = set(
+                UserState.objects.filter(user=user).values_list('state_id', flat=True)
+            )
+            for state in states_list:
+                if state.id not in existing_state_ids:
+                    UserState.objects.create(user=user, state=state)
         return user
     
+
+
+class UpdateUserSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=150, required=False)
+    username = serializers.CharField(max_length=150, required=False)
+    password = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    email = serializers.EmailField(required=False, allow_blank=True, allow_null=True)
+    phone = serializers.CharField(max_length=15, required=False, allow_blank=True, allow_null=True)
+    is_active = serializers.BooleanField(required=False)
+
+    role = serializers.PrimaryKeyRelatedField(queryset=UserRole.objects.all(), required=False, allow_null=True)
+    company = serializers.PrimaryKeyRelatedField(queryset=Company.objects.all(), required=False, allow_null=True)
+    main_group = serializers.PrimaryKeyRelatedField(queryset=MainGroup.objects.all(), required=False, allow_null=True)
+    state = serializers.PrimaryKeyRelatedField(queryset=State.objects.all(), required=False, allow_null=True)
+    main_groups = serializers.PrimaryKeyRelatedField(queryset=MainGroup.objects.all(), required=False, many=True)
+    states = serializers.PrimaryKeyRelatedField(queryset=State.objects.all(), required=False, many=True)
+
+    def update(self, instance, validated_data):
+        main_groups = validated_data.pop('main_groups', None)
+        states_list = validated_data.pop('states', None)
+
+        instance.name = validated_data.get('name', instance.name)
+      
+  
+        new_username = validated_data.get('username')
+        if new_username and new_username != instance.username:
+            if User.objects.filter(username=new_username).exists():
+                raise serializers.ValidationError({'username': 'Username already exists'})
+            instance.username = new_username
+
+        new_email = validated_data.get('email')
+        if new_email and new_email != instance.email:
+            if User.objects.filter(email=new_email).exists():
+              raise serializers.ValidationError({'email': 'Email already exists'})
+            instance.email = new_email
+        elif 'email' in validated_data and not new_email:
+          instance.email = new_email
+
+        instance.phone = validated_data.get('phone', instance.phone)
+       
+        for field in ['role', 'company', 'main_group', 'state', 'is_active']:
+            if field in validated_data:
+                setattr(instance, field, validated_data.get(field))
+
+        if main_groups is not None:
+            instance.main_groups.set(main_groups)
+            if main_groups:
+                instance.main_group = main_groups[0]
+
+        if states_list is not None:
+            UserState.objects.filter(user=instance).delete()
+            for state in states_list:
+                UserState.objects.create(user=instance, state=state)
+            if states_list:
+                instance.state = states_list[0]
+
+        # Agar nawa password ditta gaya hai taan hi update karo
+        password = validated_data.get('password')
+        if password:
+            instance.set_password(password)
+
+        instance.save()
+        return instance
+   

@@ -4,19 +4,15 @@ from django.contrib.auth.models import AbstractUser
 
 class SchemeProduct(models.Model):
     scheme_id = models.AutoField(primary_key=True)
-    state = models.ForeignKey(
-        'users.State',
-        on_delete=models.PROTECT,
-        db_column='state_id',
-        related_name='scheme_products'
-    )
-    item_code = models.ForeignKey(
-        'sap_sync.Product',
-        on_delete=models.PROTECT,
-        db_column='item_code',
-        related_name='scheme_products',
-        null=True
-    )
+    state_code = models.CharField(max_length=20, db_index=True,null=True, blank=True)  
+    # item_code = models.ForeignKey(
+    #     'sap_sync.Product',
+    #     on_delete=models.PROTECT,
+    #     db_column='item_code',
+    #     related_name='scheme_products',
+    #     null=True
+    # )
+    item_code = models.CharField(max_length=100,null=True,blank=True)
     scheme_name = models.CharField(max_length=255)
     is_active = models.BooleanField(default=True, db_column='isactive')
 
@@ -26,7 +22,6 @@ class SchemeProduct(models.Model):
 
     def __str__(self):
         return self.scheme_name
-
 class PartyProductAssignment(models.Model):
     """
     Maps parties to products with pricing
@@ -208,6 +203,17 @@ class User(AbstractUser):
         null=True,
         blank=True,
         related_name='users'
+    )
+    main_groups = models.ManyToManyField(
+        'MainGroup',
+        blank=True,
+        related_name='m2m_users'
+    )
+
+    states = models.ManyToManyField(
+        'State',
+        blank=True,
+        related_name='m2m_users'
     )
     
     is_active = models.BooleanField(default=True)
