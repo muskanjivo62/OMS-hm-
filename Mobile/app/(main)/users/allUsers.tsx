@@ -65,10 +65,10 @@ export default function AllUsersScreen() {
       setLoading(true);
       const response = await userService.removeUser(userId);
 
-      // Console vich poora response print karan layi:
+    
       console.log("Delete API Response:", JSON.stringify(response, null, 2));
 
-      // API ton aaya message screen te show karan layi (nested data safely handle karke):
+      
       const successMessage =
         response?.message ||
         response?.data?.message ||
@@ -107,16 +107,16 @@ export default function AllUsersScreen() {
         </View>
       </View>
 
-      {/* 🔹 Info */}
+      
       <View style={styles.info}>
         <Text style={styles.name}>{item.name}</Text>
         <Text style={styles.state}>{item.state__name || "N/A"}</Text>
         <Text style={styles.phone}>{item.phone || "N/A"}</Text>
       </View>
 
-      {/* 🔹 Right Column (Status & Actions) */}
+    
       <View style={styles.rightColumn}>
-        {/* 🔹 Status */}
+        
         <View style={[styles.status, !item.is_active && styles.statusInactive]}>
           <View
             style={[
@@ -129,7 +129,7 @@ export default function AllUsersScreen() {
           </Text>
         </View>
 
-        {/* 🔹 Actions (Edit & Delete Icons) */}
+        
         <View style={styles.actionContainer}>
           <TouchableOpacity
             style={styles.iconButton}
@@ -139,7 +139,12 @@ export default function AllUsersScreen() {
             //     params: { user: JSON.stringify(item) },
             //   })
             // }
-            onPress={() => router.push(`/(main)/users/editUser?id=${item.id}` as any)}
+            onPress={() =>
+              router.push({
+                pathname: "/(main)/users/editUser",
+                params: { id: item.id, from: "users/allUsers" },
+              })
+            }
           >
             <MaterialCommunityIcons
               name="pencil-outline"
@@ -165,7 +170,7 @@ export default function AllUsersScreen() {
 
   return (
     <View style={styles.container}>
-      {/* 🔹 Search Bar */}
+    
       <View style={styles.searchContainer}>
         <MaterialCommunityIcons
           name="magnify"
@@ -187,7 +192,7 @@ export default function AllUsersScreen() {
         )}
       </View>
 
-      {/*  List */}
+      
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={COLORS.primary} />
@@ -281,7 +286,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: RADIUS.md,
-    backgroundColor: "#F1F5F9", // Light slate/gray background
+    backgroundColor: "#F1F5F9", 
     justifyContent: "center",
     alignItems: "center",
   },
@@ -371,6 +376,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   deleteButton: {
-    backgroundColor: "#F4433615", // Light red background for the trash icon
+    backgroundColor: "#F4433615", 
   },
 });

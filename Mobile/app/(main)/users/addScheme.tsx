@@ -208,8 +208,19 @@ const styles = StyleSheet.create({
         padding: SPACING.lg,
         paddingBottom: 100
     },
-    section: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.lg, marginBottom: SPACING.md, borderWidth: 1, borderColor: COLORS.borderLight, elevation: 2 },
-    sectionHeader: { flexDirection: "row", alignItems: "center", marginBottom: SPACING.lg },
+    section: { 
+        backgroundColor: COLORS.surface,
+         borderRadius: RADIUS.lg, 
+         padding: SPACING.lg, 
+         marginBottom: SPACING.md,
+          borderWidth: 1, 
+          borderColor: COLORS.borderLight,
+           elevation: 2 
+        },
+    sectionHeader: { 
+        flexDirection: "row", 
+        alignItems: "center",
+         marginBottom: SPACING.lg },
     sectionIndicator: { width: 2, height: 16, backgroundColor: COLORS.primary, borderRadius: 2, marginRight: SPACING.sm },
     sectionTitle: { fontSize: 11, fontWeight: "600", color: COLORS.primaryDark, letterSpacing: 1 },
     field: { marginBottom: SPACING.sm },

@@ -31,7 +31,7 @@ export default function EditUserScreen() {
   const [formData, setFormData] = useState({
     name: "",
     username: "",
-    password: "", // Password empty rakhange taaki existing hash override na howe
+    password: "", 
     email: "",
     phone: "",
     role: "",
@@ -97,7 +97,7 @@ export default function EditUserScreen() {
         states: formData.state,
       };
 
-      // Agar nawa password fill kita hai, taan hi payload vich bhejo
+      // if new password then must be added in payload
       if (formData.password.trim()) {
         userData.password = formData.password;
       }
@@ -109,7 +109,7 @@ export default function EditUserScreen() {
         Alert.alert("Success", "User updated successfully!", [
           {
             text: "OK",
-            onPress: () => router.back(),
+            onPress: () => router.replace("/(main)/users/allUsers"),
           },
         ]);
       } else {
@@ -137,14 +137,14 @@ export default function EditUserScreen() {
       setDataLoading(true);
       setError(null);
       
-      // Fetching master data & user details concurrently
+      
       const [statesData, companiesData, mainGroupsData, rolesData, userRes] =
         await Promise.all([
           masterService.getStates(),
           masterService.getCompanies(),
           masterService.getMainGroups(),
           masterService.getRoles(),
-          userService.getUserById(id), // User details API call
+          userService.getUserById(id), 
         ]);
       
       setStates(statesData);
@@ -155,7 +155,7 @@ export default function EditUserScreen() {
       if (userRes?.success && userRes?.data) {
         const user = userRes.data;
         
-        // Find matching role ID if API returns string name
+        
         let roleId = "";
         if (user.role && typeof user.role === "string") {
           const foundRole = rolesData.find((r: any) => r.name.toLowerCase() === user.role.toLowerCase());
@@ -167,7 +167,7 @@ export default function EditUserScreen() {
         setFormData({
           name: user.name || "",
           username: user.username || "",
-          password: "", // Default empty rakhna hai
+          password: "",
           email: user.email || "",
           phone: user.phone || "",
           role: roleId,
