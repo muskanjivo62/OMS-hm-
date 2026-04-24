@@ -353,6 +353,23 @@ export default function OrderTrackingScreen() {
           <Text style={styles.actionBtnText}>View Progress</Text>
         </TouchableOpacity>
       </View>
+
+      {getStatusName(item).toLowerCase().includes("reject") && (
+        <View style={[styles.actionRow, { marginTop: 8 }]}>
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: COLORS.error }]}
+            onPress={() => {
+              router.push({
+                pathname: "/orders/create",
+                params: { orderId: item.id, mode: "edit" },
+              });
+            }}
+          >
+            <Ionicons name="create-outline" size={18} color="#fff" />
+            <Text style={styles.actionBtnText}>Edit / Re-order</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </TouchableOpacity>
   );
 

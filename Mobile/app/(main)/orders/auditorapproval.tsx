@@ -92,12 +92,12 @@ export default function AuditorApprovalScreen() {
       setError(null);
       const data = await productService.getOrders(
         0,
-        activeTab === "pending" ? "10" : undefined,
+        activeTab === "pending" ? "AUDITOR_APPROVAL" : undefined,
       );
       let loadedOrders = data || [];
       if (activeTab === "others") {
         loadedOrders = loadedOrders.filter(
-          (o: any) => String(o.status) !== "10",
+          (o: any) => String(o.status) !== "AUDITOR_APPROVAL",
         );
       }
       setOrders(loadedOrders);

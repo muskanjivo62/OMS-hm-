@@ -23,7 +23,7 @@ export interface PartyProduct {
   tax_rate: string | number;
   basic_rate: string | number;
 }
-
+  
 export interface SchemeProduct {
   scheme_id: number;
   scheme_name: string;
@@ -123,6 +123,7 @@ export interface Order {
   created_by: string | number;
   total_amount: number;
   sap_doc_number?: string;
+
 }
 
 export interface OrderStatus {
@@ -222,7 +223,7 @@ export const ordersService = {
     return response.data;
   },
 
-  async getOrders(status?: number, billing?: boolean) {
+  async getOrders(status?: number | string, billing?: boolean) {
     const params: string[] = [];
     if (status) params.push(`status=${status}`);
     if (billing) params.push('billing=true');

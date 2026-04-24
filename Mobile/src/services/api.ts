@@ -7,10 +7,12 @@ const DEFAULT_BASE_URL = Platform.select({
   // ios: 'http://103.89.45.75:8001/api',
   // web: 'http://103.89.45.75:8001/api',
   // default: 'http://103.89.45.75:8001/api',
+  
   android: 'http://10.0.2.2:8000/api',  
   ios: 'http://localhost:8001/api',     
-  web: 'http://localhost:8000/api',     
+  web: 'http://localhost:8001/api',     
   default: 'http://localhost:8001/api',
+  
 }) as string;
 
 const ENV_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
@@ -134,8 +136,7 @@ export const api = {
     });
 
   },
-
-
+  
   post: async (endpoint: string, body: object, token?: string): Promise<any> => {
 
     if (!token) {
