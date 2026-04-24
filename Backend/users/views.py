@@ -387,14 +387,32 @@ class UserListForAssignmentView(APIView):
 
    
     def get(self, request):
-        users = (
-            User.objects.filter(is_active=True)
-            .select_related('role', 'company', 'main_group', 'state')
-            .prefetch_related('main_groups', 'user_states__state')
-            .order_by('id')
-        )
-        data = UserSerializer(users, many=True).data
+        query_type = request.query_params.get('type', 'full')  # default = full
+
+        if query_type == 'basic':
+            users = User.objects.filter(is_active=True).values(
+                'id',
+                'username',
+                'name',
+                'email',
+                'role',
+                'state__name',
+                'phone',
+                'is_active'
+            )
+            data = list(users)
+
+        else:
+            users = (
+                User.objects.filter(is_active=True)
+                .select_related('role', 'company', 'main_group', 'state')
+                .prefetch_related('main_groups', 'user_states__state')
+                .order_by('id')
+            )
+            data = UserSerializer(users, many=True).data
+
         return Response({'success': True, 'data': data})
+
 
 class ProfileView(APIView):
     permission_classes = [IsAuthenticated]
@@ -490,44 +508,17 @@ class UserDetailView(APIView):
             'errors': serializer.errors
         }, status=status.HTTP_400_BAD_REQUEST)
     
-class UserDetailView(APIView):
-    permission_classes = [AllowAny] # Tusi IsAuthenticated bhi rakh sakde ho
+class DeleteUserView(APIView):
 
-    def get(self, request, user_id):
+    permission_classes = [AllowAny]
+
+    def post(self, request, user_id):
         try:
             user = User.objects.get(pk=user_id)
-            serializer = UserSerializer(user)
-            return Response({
-                'success': True,
-                'data': serializer.data
-            }, status=status.HTTP_200_OK)
+            user.is_active = False
+            user.save()
+            return Response({'success': True, 'message': 'User removed successfully'}, status=status.HTTP_200_OK)
         except User.DoesNotExist:
-            return Response({
-                'success': False,
-                'message': 'User not found'
-            }, status=status.HTTP_404_NOT_FOUND)
+            return Response({'success': False, 'message': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
 
-    def put(self, request, user_id):
-        try:
-            user = User.objects.get(pk=user_id)
-        except User.DoesNotExist:
-            return Response({
-                'success': False,
-                'message': 'User not found'
-            }, status=status.HTTP_404_NOT_FOUND)
-
-        serializer = UpdateUserSerializer(user, data=request.data, partial=True)
-        if serializer.is_valid():
-            updated_user = serializer.save()
-            return Response({
-                'success': True,
-                'message': 'User updated successfully',
-                'data': UserSerializer(updated_user).data
-            }, status=status.HTTP_200_OK)
-
-        return Response({
-            'success': False,
-            'message': 'Failed to update user',
-            'errors': serializer.errors
-        }, status=status.HTTP_400_BAD_REQUEST)
 

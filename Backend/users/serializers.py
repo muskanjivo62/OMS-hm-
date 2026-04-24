@@ -42,8 +42,11 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'name', 'username', 'email', 'phone',
-            'role','role_display', 'company', 'main_group','main_groups', 'state', 'states', 'is_active', 'password'
+            'role','role_display', 'company', 'main_group', 'main_groups', 'state', 'states', 'is_active', 'password'
         ]
+        extra_kwargs = {
+            'password': {'read_only': True}
+        }
 
     def get_company(self, obj):
         if not obj.company:
@@ -75,9 +78,12 @@ class UserSerializer(serializers.ModelSerializer):
             if obj.state:
                 return [StateSerializer(obj.state).data]
             return []
+        assigned_states = []
+        seen_state_ids = set()
+
 
         try:
-            for user_state in user_states_manager.all():
+             for user_state in user_states_manager.select_related('state').all():
                 state = user_state.state
                 if not state or state.id in seen_state_ids:
                     continue
@@ -85,7 +91,7 @@ class UserSerializer(serializers.ModelSerializer):
                 assigned_states.append(StateSerializer(state).data)
         except (AttributeError, ProgrammingError):
             assigned_states = []
-
+        
         if assigned_states:
             return assigned_states
 

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('users', '0009_userstate_alter_schemeproduct_item_code'),
+        ('users', '0009_userstate_alter_company_id_alter_maingroup_id_and_more'),
     ]
 
     operations = [
@@ -41,5 +41,11 @@ class Migration(migrations.Migration):
                 ),
             ],
             database_operations=[],
+        ),
+
+          migrations.AlterField(
+            model_name='schemeproduct',
+            name='item_code',
+            field=models.CharField(blank=True, max_length=100, null=True),
         ),
     ]

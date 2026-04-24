@@ -1,6 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
-import { Text } from 'react-native-paper';
+import { Text, StyleSheet } from 'react-native';
 import { COLORS, SPACING, RADIUS } from '@/src/constants/theme';
 import { CategorySalesEntry } from '@/src/types/dashboard';
 import DonutChart from './DonutChart';
@@ -12,7 +11,7 @@ interface Props {
   data: CategorySalesEntry[];
 }
 
-export default function CategorySalesChart({ data }: Props) {
+export default function CategorySalesChart({ data = [] }: Props) {
   // Show top 6, group rest as "Other"
   const top = data.slice(0, 6);
   const rest = data.slice(6);

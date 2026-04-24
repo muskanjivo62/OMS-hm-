@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { View, StyleSheet, useWindowDimensions } from "react-native";
-import { Text } from "react-native-paper";
+import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { LineChart } from "react-native-chart-kit";
 import { COLORS, SPACING, RADIUS } from "@/src/constants/theme";
 import { MonthlySalesEntry } from "@/src/types/dashboard";
@@ -10,7 +9,7 @@ interface Props {
   data: MonthlySalesEntry[];
 }
 
-export default function SalesLineChart({ data }: Props) {
+export default function SalesLineChart({ data = [] }: Props) {
   const { width: screenWidth } = useWindowDimensions();
   const chartWidth = screenWidth - SPACING.lg * 2 - SPACING.md * 2;
   const [tooltip, setTooltip] = useState<{

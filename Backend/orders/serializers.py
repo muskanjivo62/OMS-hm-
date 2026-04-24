@@ -16,6 +16,16 @@ def get_scheme_item_code_raw(scheme_id):
         .first()
     )
 
+def get_scheme_item_code_raw(scheme_id):
+    if not scheme_id:
+        return None
+
+    return (
+        SchemeProduct.objects
+        .filter(scheme_id=scheme_id)
+        .values_list('item_code', flat=True)
+        .first()
+    )
 class SchemeProductSerializer(serializers.ModelSerializer):
     state_name = serializers.CharField(source='state.name', read_only=True)
     product_id = serializers.SerializerMethodField()
@@ -60,6 +70,9 @@ class SchemeProductSerializer(serializers.ModelSerializer):
             'sal_pack_unit',
         ]
    
+
+
+
 
 class PartiesSerializer(serializers.ModelSerializer):
     class Meta:
@@ -111,6 +124,7 @@ class OrderListByUserIdSerializer(serializers.ModelSerializer):
     items_count = serializers.IntegerField(source="items.count", read_only=True)
     categories = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="status.name", read_only=True)
+    items = serializers.SerializerMethodField()
 
     def get_categories(self, obj):
         return list(
@@ -119,7 +133,10 @@ class OrderListByUserIdSerializer(serializers.ModelSerializer):
             .values_list("category", flat=True)
             .distinct()
         )
-    
+
+    def get_items(self, obj):
+        return list(obj.items.values("item_code", "item_name"))
+
     class Meta:
         model = Order
         fields = [
@@ -136,7 +153,8 @@ class OrderListByUserIdSerializer(serializers.ModelSerializer):
             "po_number",
             "items_count",
             "categories",
-        ]    
+            "items",
+        ]
     
 class OrdersLogSerializer(serializers.ModelSerializer):
     status_id = serializers.IntegerField(source="action.id", read_only=True)
@@ -189,6 +207,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+
+
 class OrderDetailSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     items_count = serializers.IntegerField(source="items.count", read_only=True)
@@ -198,7 +218,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = "__all__"
-
+        
 class CreateSchemeSerializer(serializers.ModelSerializer):
     class Meta:
         model = SchemeProduct

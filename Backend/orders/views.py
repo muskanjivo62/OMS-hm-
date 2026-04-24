@@ -1,8 +1,8 @@
 from urllib import request
 from django.shortcuts import render
 import re
-from .serializers import SchemeProductSerializer,OrderDetailSerializer, OrderListByUserIdSerializer,OrdersLogSerializer,OrderStatusUpdateSerializer, DispatchLocationSerializer,BranchSerializer, PartyAddressSerializer,ProductSerializer,CreateOrderSerializer,OrderItemSerializer, CreateSchemeSerializer
-from .models import PartyProductAssignment,OrdersLog,Parties, Branches, DispatchLocation, UserPartyAssignment, PartyAddress,ProductDetails,Order,OrderItem,OrderStatus,log_order_action
+from .serializers import OrderItemSerializer,SchemeProductSerializer,OrderDetailSerializer, OrderListByUserIdSerializer,OrdersLogSerializer,OrderStatusUpdateSerializer, DispatchLocationSerializer,BranchSerializer, PartyAddressSerializer,ProductSerializer,CreateOrderSerializer,CreateSchemeSerializer
+from .models import Template,PartyProductAssignment,OrdersLog,Parties, Branches, DispatchLocation, UserPartyAssignment, PartyAddress,ProductDetails,Order,OrderItem,OrderStatus,log_order_action
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
@@ -521,7 +521,8 @@ class PartyProductsView(APIView):
             })
 
         return Response(rows)
-    
+
+
 # class PartyProductsView(APIView):
 #     permission_classes = [AllowAny]
 #     def get(self, request, card_code):
@@ -1016,8 +1017,8 @@ class CreateOrderView(APIView):
             created_by=user,
             delivery_date=data.get('delivery_date'),
             remarks=order_remarks
-        )   
-        
+        )
+
         needs_approval = False
         flagged_items = []
 
@@ -1059,6 +1060,21 @@ class CreateOrderView(APIView):
                 needs_approval = True
                 flagged_items.append(rate_approval_reason)
 
+        # Save as template only if no existing template for this user+party has identical items
+        if user:
+            new_item_codes = set(
+                OrderItem.objects.filter(order=order).values_list('item_code', flat=True)
+            )
+            existing_templates = Template.objects.filter(
+                user=user, order__card_code=order.card_code
+            ).prefetch_related('order__items')
+            is_duplicate = any(
+                set(t.order.items.values_list('item_code', flat=True)) == new_item_codes
+                for t in existing_templates
+            )
+            if not is_duplicate:
+                Template.objects.create(user=user, order=order)
+
         # Log: Order created
         log_order_action(order, 'Order Created', user=user)
 
@@ -1087,6 +1103,7 @@ class CreateOrderView(APIView):
             'message': 'Order sent for approval' if needs_approval else 'Order sent to auditor approval',
         }, status=status.HTTP_201_CREATED)
         
+
 class SchemeListView(APIView):
     permission_classes = [AllowAny]
 
@@ -1103,6 +1120,8 @@ class SchemeListView(APIView):
 
         schemes = queryset.order_by('scheme_name', 'scheme_id','state_code').values('scheme_id', 'scheme_name','state_code').distinct()
         return Response(list(schemes))
+
+
 
 class OrderStatusList(APIView):
     permission_classes = [AllowAny]
@@ -1141,6 +1160,7 @@ class SchemeProductView(APIView):
             'data': serializer.data,
             'total': len(serializer.data),
         })
+
 
 class BranchView(APIView):
     permission_classes = [AllowAny]
@@ -1459,8 +1479,50 @@ class OrderListView(APIView):
                 'items': OrderItemSerializer(items_qs, many=True).data
             })
 
-        return Response(data)
-    
+        return Response(data)  
+
+class TemplatePartyListView(APIView):
+    permission_classes = [IsAuthenticated]
+        
+    def get(self, request):
+      
+        templates = Template.objects.filter(user=request.user).select_related('order')
+        
+        parties_dict = {}
+        for t in templates:
+            card_code = t.order.card_code
+            if card_code not in parties_dict:
+                parties_dict[card_code] = {
+                    "label": f"{t.order.card_name}",
+                    # "label": f"{t.order.card_name} ({card_code})",
+                    "value": card_code
+                }
+        
+        return Response(list(parties_dict.values()), status=status.HTTP_200_OK)
+
+
+class TemplateOrderListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        card_code = request.query_params.get('card_code')
+        if not card_code:
+            return Response({"error": "card_code is required"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        templates = Template.objects.filter(
+            user=request.user, 
+            order__card_code=card_code
+        ).select_related('order').order_by('-created_at')
+        
+        orders_data = []
+        for t in templates:
+            date_str = t.order.created_at.strftime('%d-%b-%Y') if t.order.created_at else 'Unknown Date'
+            orders_data.append({
+                "label": f"Order #{t.order.order_number} ({date_str}) - ₹{t.order.total_amount}",
+                "value": t.order.id
+            })
+            
+        return Response(orders_data, status=status.HTTP_200_OK)
 class CreateSchemeView(APIView):
     permission_classes = [AllowAny]
 

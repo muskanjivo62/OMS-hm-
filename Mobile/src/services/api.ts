@@ -3,15 +3,14 @@ import { storage } from '../utils/storage';
 import Constants from 'expo-constants';
 
 const DEFAULT_BASE_URL = Platform.select({
-  android: 'http://103.89.45.75:8001/api',
-  ios: 'http://103.89.45.75:8001/api',
-  web: 'http://103.89.45.75:8001/api',
-  default: 'http://103.89.45.75:8001/api',
-
-  // android: 'http://10.0.2.2:8000/api',  
-  // ios: 'http://localhost:8001/api',     
-  // web: 'http://localhost:8001/api',     
-  // default: 'http://localhost:8001/api',
+  // android: 'http://103.89.45.75:8001/api',
+  // ios: 'http://103.89.45.75:8001/api',
+  // web: 'http://103.89.45.75:8001/api',
+  // default: 'http://103.89.45.75:8001/api',
+  android: 'http://10.0.2.2:8000/api',  
+  ios: 'http://localhost:8001/api',     
+  web: 'http://localhost:8000/api',     
+  default: 'http://localhost:8001/api',
 }) as string;
 
 const ENV_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
@@ -165,26 +164,34 @@ export const api = {
   },
 
 
-  put: async (endpoint: string, body: object, token?: string): Promise<any> => {
-    if (!token) {
-      try {
-        token = (await storage.getAccessToken()) || undefined;
-      } catch (error) {
-        console.log('Error retrieving token:', error);
-      }
+put: async (endpoint: string, body: object, token?: string): Promise<any> => {
+
+  if (!token) {
+    try {
+      token = (await storage.getAccessToken()) || undefined;
+    } catch (error) {
+      console.log('Error retrieving token:', error);
     }
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    return requestWithFallback(endpoint, {
+  }
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  return requestWithFallback(endpoint, {
       method: 'PUT',
       headers,
       body: JSON.stringify(body),
     });
-  },
+},
+
+//   delete: async (endpoint: string, token?: string): Promise<any> => {
+//   const headers: Record<string, string> = {
+//     'Content-Type': 'application/json',
+//   };
 
   //   delete: async (endpoint: string, token?: string): Promise<any> => {
   //   const headers: Record<string, string> = {

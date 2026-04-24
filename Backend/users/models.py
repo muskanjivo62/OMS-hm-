@@ -204,7 +204,6 @@ class User(AbstractUser):
         blank=True,
         related_name='users'
     )
-
     main_groups = models.ManyToManyField(
         'MainGroup',
         blank=True,

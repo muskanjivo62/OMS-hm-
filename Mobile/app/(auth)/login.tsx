@@ -7,8 +7,9 @@ import {
   ScrollView,
   Alert,
   StatusBar,
+  Text,
 } from "react-native";
-import { TextInput, Button, Text, HelperText } from "react-native-paper";
+import { TextInput, Button, HelperText } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -16,6 +17,7 @@ import { COLORS, SPACING, RADIUS } from "@/src/constants/theme";
 import { APP_CONFIG } from "@/src/constants/config";
 import { useAuth } from "@/src/context/AuthContext";
 import CustomDialog from "@/src/components/common/CustomDialog";
+import StateWrapper from "@/src/components/common/StateWrapper";
 
 export default function LoginScreen() {
 
@@ -78,6 +80,7 @@ export default function LoginScreen() {
   };
 
   return (
+    <StateWrapper loading={loading}>
     <View style={styles.container}>
       <StatusBar
         barStyle="light-content"
@@ -235,6 +238,7 @@ export default function LoginScreen() {
         onClose={() => setDialogVisible(false)}
       />
     </View>
+    </StateWrapper>
   );
 }
 

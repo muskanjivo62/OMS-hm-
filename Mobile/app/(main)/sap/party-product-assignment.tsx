@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { storage } from "@/src/utils/storage";
 import { api } from "@/src/services/api";
+import StateWrapper from "@/src/components/common/StateWrapper";
 
 interface Party {
   id: number;
@@ -49,7 +50,6 @@ export default function PartyProductAssignmentScreen() {
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [productsLoading, setProductsLoading] = useState(false);
   const [parties, setParties] = useState<Party[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCardCode, setSelectedCardCode] = useState<string | null>(null);
@@ -71,6 +71,44 @@ export default function PartyProductAssignmentScreen() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [editRate, setEditRate] = useState("");
 
+  const [dataLoading, setDataLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const getToken = async (): Promise<string | undefined> => {
+    const token = await storage.getAccessToken();
+    return token || undefined;
+  };
+
+  const loadParties = async () => {
+    try {
+      const token = await getToken();
+      const res = await api.get("/sap/parties/", token);
+      const list = Array.isArray(res) ? res : res?.data || [];
+      setParties(list);
+    } catch (error) {
+      console.log("Load parties error:", error);
+      setError("Failed to load parties. Please try again.");
+    }
+  };
+
+  const loadAllProducts = async () => {
+    try {
+      const token = await getToken();
+      const res = await api.get("/sap/products/", token);
+      const list = Array.isArray(res) ? res : res?.data || [];
+      setProducts(list);
+    } catch (error) {
+      console.log("Load products error:", error);
+      setError("Failed to load products. Please try again.");
+    }
+  };
+
+  const loadInitialData = useCallback(() => {
+    setError(null);
+    setDataLoading(true);
+    Promise.all([loadParties(), loadAllProducts()]).finally(() => setDataLoading(false));
+  }, []);
+
   // Reset everything when screen focuses
   useFocusEffect(
     useCallback(() => {
@@ -86,43 +124,12 @@ export default function PartyProductAssignmentScreen() {
       setSelectedProducts(new Map());
 
       // Load fresh data
-      loadParties();
-      loadAllProducts();
-    }, []),
+      loadInitialData();
+    }, [loadInitialData]),
   );
-
-  const getToken = async (): Promise<string | undefined> => {
-    const token = await storage.getAccessToken();
-    return token || undefined;
-  };
 
   const getProductKey = (itemCode: string, category: string): string => {
     return `${itemCode}|${category}`;
-  };
-
-  const loadParties = async () => {
-    try {
-      const token = await getToken();
-      const res = await api.get("/sap/parties/", token);
-      const list = Array.isArray(res) ? res : res?.data || [];
-      setParties(list);
-    } catch (error) {
-      console.log("Load parties error:", error);
-    }
-  };
-
-  const loadAllProducts = async () => {
-    setProductsLoading(true);
-    try {
-      const token = await getToken();
-      const res = await api.get("/sap/products/", token);
-      const list = Array.isArray(res) ? res : res?.data || [];
-      setProducts(list);
-    } catch (error) {
-      console.log("Load products error:", error);
-    } finally {
-      setProductsLoading(false);
-    }
   };
 
   const loadPartyProducts = async (cardCode: string) => {
@@ -380,6 +387,7 @@ export default function PartyProductAssignmentScreen() {
   };
 
   return (
+    <StateWrapper loading={dataLoading} error={error} onRetry={loadInitialData}>
     <View style={styles.container}>
       {/* <View style={styles.header}>
         <Text style={styles.headerTitle}>Party-Product Mapping</Text>
@@ -698,12 +706,6 @@ export default function PartyProductAssignmentScreen() {
             </Text>
           </View>
 
-          {productsLoading ? (
-            <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 40 }}>
-              <ActivityIndicator size="large" color="#1e3a5f" />
-              <Text style={{ marginTop: 12, color: "#666", fontSize: 14 }}>Loading products...</Text>
-            </View>
-          ) : (
             <FlatList
               data={filteredModalProducts}
               keyExtractor={(item) => getProductKey(item.item_code, item.category)}
@@ -749,7 +751,6 @@ export default function PartyProductAssignmentScreen() {
                 );
               }}
             />
-          )}
 
           <View style={styles.modalFooter}>
             <TouchableOpacity
@@ -816,6 +817,7 @@ export default function PartyProductAssignmentScreen() {
         </View>
       </Modal>
     </View>
+    </StateWrapper>
   );
 }
 

@@ -10,6 +10,7 @@ import {
   Modal,
   TextInput,
   RefreshControl,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -21,14 +22,11 @@ import {
 import { COLORS } from "@/constants/theme";
 import { router } from "expo-router";
 import Dropdown from "@/src/components/common/DropdownProps";
+import { api } from "@/src/services/api";
+import { storage } from "@/src/utils/storage";
+import StateWrapper from "@/src/components/common/StateWrapper";
 import { useAuth } from "@/src/context/AuthContext";
-
 type OrderListTab = "pending" | "others";
-
-const OTHER_STATUS_OPTIONS = [
-  { label: "Approved", value: "APPROVED" },
-  { label: "Rejected", value: "REJECTED" },
-];
 
 const PENDING_STATUS_CODES = new Set([
   "BILLING",
@@ -46,11 +44,26 @@ export default function BillingOrderList() {
   const [orders, setOrders] = useState<OrderItemList[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<OrderListTab>("pending");
-  const [selectedOtherStatus, setSelectedOtherStatus] = useState<string>("APPROVED");
+  const [selectedFilter, setSelectedFilter] = useState<string | null>("ALL");
+  const [parties, setParties] = useState<any[]>([]);
+  const [selectedParties, setSelectedParties] = useState<string[]>([]);
+  const [tempSelectedParties, setTempSelectedParties] = useState<string[]>([]);
+  const [isPartyModalVisible, setIsPartyModalVisible] = useState(false);
+  const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const [tempSelectedItems, setTempSelectedItems] = useState<string[]>([]);
+  const [isItemModalVisible, setIsItemModalVisible] = useState(false);
+  const [availableItems, setAvailableItems] = useState<string[]>([]);
+  const [loadingItems, setLoadingItems] = useState(false);
+  const [statuses, setStatuses] = useState<any[]>([]);
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
+  const [tempSelectedStatuses, setTempSelectedStatuses] = useState<string[]>([]);
+  const [isStatusModalVisible, setIsStatusModalVisible] = useState(false);
+  const [loadingStatuses, setLoadingStatuses] = useState(true);
   const [actionLoading, setActionLoading] = useState<{
     id: number;
-    type: "approve" | "reject";
+    type: "approve" | "reject" | "pending";
   } | null>(null);
   const [actionMenuVisible, setActionMenuVisible] = useState<number | null>(
     null,
@@ -73,27 +86,27 @@ export default function BillingOrderList() {
   const loadOrders = useCallback(async () => {
     try {
       setLoading(true);
-      const statusFilter = activeTab === "pending" ? undefined : selectedOtherStatus;
-      const data = await productService.getOrders(0, statusFilter);
+      setError(null);
+      const data = await productService.getOrders(0, undefined);
 
       const normalized = Array.isArray(data) ? data : [];
-      const filtered =
-        activeTab === "pending"
-          ? normalized.filter((order) =>
-              PENDING_STATUS_CODES.has(String(order.status || "").toUpperCase()),
-            )
-          : normalized;
+      let filtered = normalized;
+      if (activeTab === "pending") {
+        filtered = normalized.filter((order) => PENDING_STATUS_CODES.has(String(order.status || "").toUpperCase()));
+      } else if (activeTab === "others") {
+        filtered = normalized.filter((order) => !PENDING_STATUS_CODES.has(String(order.status || "").toUpperCase()));
+      }
 
       console.log("datavalue" + JSON.stringify(filtered));
       setOrders(filtered);
     } catch (error) {
       console.log("Error loading orders:", error);
-      Alert.alert("Error", "Failed to load orders");
+      setError("Failed to load orders. Please try again.");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [activeTab, selectedOtherStatus]);
+  }, [activeTab]);
 
   useEffect(() => {
     loadOrders();
@@ -110,6 +123,126 @@ export default function BillingOrderList() {
     loadOrders();
   };
 
+  useEffect(() => {
+    const loadStatuses = async () => {
+      try {
+        setLoadingStatuses(true);
+        const token = await storage.getAccessToken();
+        const statusRes = await api.get('/orders/status/', token || undefined);
+        if (Array.isArray(statusRes)) {
+          setStatuses(statusRes);
+        }
+      } catch (error) {
+        console.log("Error loading statuses:", error);
+      } finally {
+        setLoadingStatuses(false);
+      }
+    };
+    loadStatuses();
+  }, []);
+
+  useEffect(() => {
+    const uniqueParties = new Map();
+    const itemsSet = new Set<string>();
+
+    orders.forEach((order: any) => {
+      if (order.card_code) {
+        uniqueParties.set(order.card_code, {
+          label: `${order.card_name} (${order.card_code})`,
+          value: order.card_code,
+        });
+      }
+      const orderItems = order.items || order.order_items || order.orderItems || [];
+      orderItems.forEach((i: any) => {
+        const iName = String(i.item_name || i.itemName || "").trim();
+        if (iName) itemsSet.add(iName);
+      });
+    });
+
+    setParties(Array.from(uniqueParties.values()).sort((a, b) => a.label.localeCompare(b.label)));
+    setAvailableItems(Array.from(itemsSet).sort());
+  }, [orders]);
+
+  const getStatusName = (item: any) => String((item as any).status_display || item?.status_name || item?.status || "").trim();
+
+  let partyLabel = " Party";
+  if (selectedParties.length > 0) {
+    if (selectedParties.length === 1) {
+      const p = parties.find((p: any) => p.value === selectedParties[0]);
+      if (p) partyLabel = `Party: ${p.label}`;
+    } else {
+      partyLabel = `${selectedParties.length} Parties Selected`;
+    }
+  }
+
+  let itemLabel = " Item";
+  if (selectedItems.length > 0) {
+    itemLabel = selectedItems.length === 1
+      ? `Item: ${selectedItems[0]}`
+      : `${selectedItems.length} Items Selected`;
+  }
+
+  let statusLabel = " Status";
+  if (selectedStatuses.length > 0) {
+    statusLabel = selectedStatuses.length === 1
+      ? `Status: ${selectedStatuses[0]}`
+      : `${selectedStatuses.length} Statuses Selected`;
+  }
+
+  const dropdownOptions = [
+    { label: "All Orders", value: "ALL" },
+    { label: statusLabel, value: "__STATUS__" },
+    { label: partyLabel, value: "__PARTY__" },
+    { label: itemLabel, value: "__ITEM__" },
+  ];
+
+  const handleFilterChange = (val: string) => {
+    setSelectedFilter(val);
+    if (val === "__PARTY__") {
+      setTempSelectedParties(selectedParties);
+      setIsPartyModalVisible(true);
+    } else if (val === "__ITEM__") {
+      setTempSelectedItems(selectedItems);
+      setIsItemModalVisible(true);
+    } else if (val === "__STATUS__") {
+      setTempSelectedStatuses(selectedStatuses);
+      setIsStatusModalVisible(true);
+    } else {
+      setSelectedParties([]);
+      setSelectedItems([]);
+      setSelectedStatuses([]);
+    }
+  };
+
+  const closePartyModal = () => {
+    setIsPartyModalVisible(false);
+    if (selectedParties.length === 0) setSelectedFilter("ALL");
+  };
+
+  const closeItemModal = () => {
+    setIsItemModalVisible(false);
+    if (selectedItems.length === 0) setSelectedFilter("ALL");
+  };
+
+  const closeStatusModal = () => {
+    setIsStatusModalVisible(false);
+    if (selectedStatuses.length === 0) setSelectedFilter("ALL");
+  };
+
+  const filteredOrders = orders.filter((item: any) => {
+    if (selectedParties.length > 0 && !selectedParties.includes(item.card_code)) return false;
+    if (selectedStatuses.length > 0 && !selectedStatuses.includes(getStatusName(item))) return false;
+    if (selectedItems.length > 0) {
+      const orderItems = item.items || item.order_items || item.orderItems || [];
+      const hasItem = orderItems.some((i: any) => {
+        const iName = String(i.item_name || i.itemName || "").trim().toLowerCase();
+        return selectedItems.some(si => String(si).trim().toLowerCase() === iName);
+      });
+      if (!hasItem) return false;
+    }
+    return true;
+  });
+
   const formatDate = (value?: string) => {
     if (!value) return "-";
     const parsed = new Date(value);
@@ -124,7 +257,7 @@ export default function BillingOrderList() {
         ? fromCategories
         : Array.from(
             new Set(
-              (item.items || [])
+              (item.items || (item as any).order_items || (item as any).orderItems || [])
                 .map((it: any) => String(it?.category || "").trim())
                 .filter(Boolean),
             ),
@@ -137,11 +270,27 @@ export default function BillingOrderList() {
 
   const handleApprove = (order: OrderItemList) => {
     console.log("Approve order:", order.id);
-    Alert.alert("Approve Order", `Approve order ${order.order_number}?`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Approve",
-        onPress: async () => {
+    const approveAction = async () => {
+      try {
+        setActionLoading({ id: order.id, type: "approve" });
+
+        const payload: ApproveOr = {
+          order_id: order.id,
+          card_code: order.card_code,
+          created_at: order.created_at,
+          po_number: order.order_number,
+          ship_to_address: order.ship_to_address,
+          bill_to_address: order.bill_to_address,
+          dispatch_from_id: order.dispatch_from_id,
+          items: (order.items || (order as any).order_items || (order as any).orderItems || []) as any,
+        };
+
+        const res = await productService.sapApproveOrder(payload);
+        console.log("Approval response:", JSON.stringify(res));
+        console.log("Approval response:", JSON.stringify(res));
+        
+        if (!res?.success) {
+          let errorMessage = "Approval failed";
           try {
             setActionLoading({ id: order.id, type: "approve" });
             
@@ -246,9 +395,43 @@ export default function BillingOrderList() {
           } finally {
             setActionLoading(null);
           }
-        },
-      },
-    ]);
+          throw new Error(errorMessage);
+        }
+
+        if (Platform.OS === "web") {
+          window.alert("Order approved");
+          await productService.updatestatus(selectedOrderId!, "9", "Approved by SAP"  );
+
+
+        } else {
+          Alert.alert("Success", "Order approved");
+        }
+
+        loadOrders();
+      } catch (err) {
+        console.log(err);
+
+        const msg = err instanceof Error ? err.message : "Approval failed";
+        if (Platform.OS === "web") {
+          window.alert(msg);
+        } else {
+          Alert.alert("Error", msg);
+        }
+      } finally {
+        setActionLoading(null);
+      }
+    };
+
+    if (Platform.OS === "web") {
+      if (window.confirm(`Approve order ${order.order_number}?`)) {
+        approveAction();
+      }
+    } else {
+      Alert.alert("Approve Order", `Approve order ${order.order_number}?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Approve", onPress: approveAction },
+      ]);
+    }
   };
 
   const openRejectModal = (orderId: number) => {
@@ -259,19 +442,64 @@ export default function BillingOrderList() {
 
   const handleReject = async () => {
     if (!rejectReason.trim()) {
-      Alert.alert("Error", "Please enter rejection reason");
+      if (Platform.OS === "web") {
+        window.alert("Please enter rejection reason");
+      } else {
+        Alert.alert("Error", "Please enter rejection reason");
+      }
       return;
     }
 
     try {
       setActionLoading({ id: selectedOrderId!, type: "reject" });
-      await productService.updatestatus(selectedOrderId!, "7", rejectReason);
+      await productService.updatestatus(selectedOrderId!, "8", rejectReason);
       setRejectModalVisible(false);
-      Alert.alert("Success", "Order rejected");
+      if (Platform.OS === "web") {
+        window.alert("Order rejected");
+      } else {
+        Alert.alert("Success", "Order rejected");
+      }
       loadOrders();
     } catch (error) {
       console.log("Error rejecting:", error);
-      Alert.alert("Error", "Failed to reject order");
+      if (Platform.OS === "web") {
+        window.alert("Failed to reject order");
+      } else {
+        Alert.alert("Error", "Failed to reject order");
+      }
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handlePending = async () => {
+    if (!pendingReason.trim()) {
+      if (Platform.OS === "web") {
+        window.alert("Please provide pending reason");
+      } else {
+        Alert.alert("Error", "Please provide pending reason");
+      }
+      return;
+    }
+
+    try {
+      setActionLoading({ id: selectedOrderId!, type: "pending" });
+      const statusCode = pendingActionType === "NEED_APPROVAL" ? "2" : "3";
+      await productService.updatestatus(selectedOrderId!, statusCode, pendingReason);
+      setPendingModalVisible(false);
+      if (Platform.OS === "web") {
+        window.alert("Order status updated");
+      } else {
+        Alert.alert("Success", "Order status updated");
+      }
+      loadOrders();
+    } catch (error) {
+      console.log("Error pending:", error);
+      if (Platform.OS === "web") {
+        window.alert("Failed to update status");
+      } else {
+        Alert.alert("Error", "Failed to update status");
+      }
     } finally {
       setActionLoading(null);
     }
@@ -490,27 +718,38 @@ export default function BillingOrderList() {
     </TouchableOpacity>
   );
 
-  const renderEmpty = () => (
-    <View style={styles.emptyContainer}>
-      <Ionicons
-        name={activeTab === "pending" ? "checkmark-done-circle-outline" : "filter-outline"}
-        size={64}
-        color={COLORS.textLight}
-      />
-      <Text style={styles.emptyText}>
-        {activeTab === "pending"
-          ? "No pending orders"
-          : `No ${OTHER_STATUS_OPTIONS.find((s) => s.value === selectedOtherStatus)?.label || "orders"}`}
-      </Text>
-    </View>
-  );
+  const renderEmpty = () => {
+    let msg = activeTab === "pending"
+      ? "No pending orders"
+      : "No orders found";
+    if (selectedParties.length > 0 || selectedItems.length > 0 || selectedStatuses.length > 0) {
+      msg = "No orders found for selected filters";
+    }
+    return (
+      <View style={styles.emptyContainer}>
+        <Ionicons
+          name={activeTab === "pending" ? "checkmark-done-circle-outline" : "filter-outline"}
+          size={64}
+          color={COLORS.textLight}
+        />
+        <Text style={styles.emptyText}>{msg}</Text>
+      </View>
+    );
+  };
 
   return (
+    <StateWrapper loading={(loading || loadingItems || loadingStatuses) && !refreshing} error={error} onRetry={loadOrders}>
     <View style={styles.container}>
       <View style={styles.tabContainer}>
         <TouchableOpacity
           style={[styles.tab, activeTab === "pending" && styles.activePendingTab]}
-          onPress={() => setActiveTab("pending")}
+          onPress={() => {
+            setActiveTab("pending");
+            setSelectedFilter("ALL");
+            setSelectedParties([]);
+            setSelectedItems([]);
+            setSelectedStatuses([]);
+          }}
         >
           <Text
             style={[styles.tabText, activeTab === "pending" && styles.activeTabText]}
@@ -521,7 +760,13 @@ export default function BillingOrderList() {
 
         <TouchableOpacity
           style={[styles.tab, activeTab === "others" && styles.activeOthersTab]}
-          onPress={() => setActiveTab("others")}
+          onPress={() => {
+            setActiveTab("others");
+            setSelectedFilter("ALL");
+            setSelectedParties([]);
+            setSelectedItems([]);
+            setSelectedStatuses([]);
+          }}
         >
           <Text
             style={[styles.tabText, activeTab === "others" && styles.activeTabText]}
@@ -531,45 +776,37 @@ export default function BillingOrderList() {
         </TouchableOpacity>
       </View>
 
-      {activeTab === "others" && (
-        <View style={styles.filterWrap}>
-          <Dropdown
-            label="Status"
-            data={OTHER_STATUS_OPTIONS}
-            value={selectedOtherStatus}
-            onChange={setSelectedOtherStatus}
-            placeholder="Select status"
-            searchable={false}
-          />
-        </View>
-      )}
+      <View style={styles.filterWrap}>
+        <Dropdown
+          label="Filter By"
+          data={dropdownOptions}
+          value={selectedFilter || "ALL"}
+          onChange={handleFilterChange}
+          placeholder="All orders"
+          searchable={false}
+        />
+      </View>
 
       {/* Orders Count */}
-      {!loading && orders.length > 0 && (
+      {!loading && filteredOrders.length > 0 && (
         <View style={styles.countBar}>
           <Text style={styles.countText}>
-            {orders.length} order{orders.length > 1 ? "s" : ""} found
+            {filteredOrders.length} order{filteredOrders.length > 1 ? "s" : ""} found
           </Text>
         </View>
       )}
 
       {/* Orders List */}
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-        </View>
-      ) : (
-        <FlatList
-          data={orders}
-          renderItem={renderOrder}
-          keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={styles.listContent}
-          ListEmptyComponent={renderEmpty}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
-        />
-      )}
+      <FlatList
+        data={filteredOrders}
+        renderItem={renderOrder}
+        keyExtractor={(item) => item.id.toString()}
+        contentContainerStyle={styles.listContent}
+        ListEmptyComponent={renderEmpty}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      />
 
       {/* Reject Modal */}
       <Modal
@@ -767,7 +1004,173 @@ export default function BillingOrderList() {
           </View>
         </View>
       </Modal>
+
+      {/* Party Selection Modal */}
+      <Modal visible={isPartyModalVisible} transparent animationType="slide" onRequestClose={closePartyModal}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Select Party</Text>
+            <FlatList
+              data={parties}
+              keyExtractor={(item) => item.value}
+              renderItem={({ item }) => {
+                const isSelected = tempSelectedParties.includes(item.value);
+                return (
+                  <TouchableOpacity
+                    style={[
+                      styles.modalListItem,
+                      { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+                      isSelected && styles.modalListItemSelected,
+                    ]}
+                    onPress={() => {
+                      const val = item.value;
+                      setTempSelectedParties(prev => prev.includes(val) ? prev.filter(p => p !== val) : [...prev, val]);
+                    }}
+                  >
+                    <Text style={isSelected ? styles.modalListTextSelected : styles.modalListText}>
+                      {item.label}
+                    </Text>
+                    {isSelected && <Ionicons name="checkmark" size={18} color={COLORS.primaryDark} />}
+                  </TouchableOpacity>
+                );
+              }}
+              style={{ maxHeight: 300 }}
+              ListEmptyComponent={
+                <View style={{ padding: 20, alignItems: "center" }}>
+                  <Text style={{ color: COLORS.textSecondary }}>No parties found</Text>
+                </View>
+              }
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalBtn} onPress={closePartyModal}>
+                <Text>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalBtnPrimary]}
+                onPress={() => {
+                  setSelectedParties(tempSelectedParties);
+                  setIsPartyModalVisible(false);
+                  if (tempSelectedParties.length === 0) setSelectedFilter("ALL");
+                }}
+              >
+                <Text style={{ color: "white", textAlign: "center" }}>OK</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Item Selection Modal */}
+      <Modal visible={isItemModalVisible} transparent animationType="slide" onRequestClose={closeItemModal}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Select Item</Text>
+            <FlatList
+              data={availableItems}
+              keyExtractor={(item) => item as string}
+              renderItem={({ item }) => {
+                const isSelected = tempSelectedItems.includes(item as string);
+                return (
+                <TouchableOpacity
+                  style={[
+                    styles.modalListItem,
+                    { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+                    isSelected && styles.modalListItemSelected,
+                  ]}
+                  onPress={() => {
+                    const val = item as string;
+                    setTempSelectedItems(prev => prev.includes(val) ? prev.filter(i => i !== val) : [...prev, val]);
+                  }}
+                >
+                  <Text style={isSelected ? styles.modalListTextSelected : styles.modalListText}>
+                    {item}
+                  </Text>
+                  {isSelected && <Ionicons name="checkmark" size={18} color={COLORS.primaryDark} />}
+                </TouchableOpacity>
+                );
+              }}
+              style={{ maxHeight: 300 }}
+              ListEmptyComponent={
+                <View style={{ padding: 20, alignItems: "center" }}>
+                  <Text style={{ color: COLORS.textSecondary }}>No items found</Text>
+                </View>
+              }
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalBtn} onPress={closeItemModal}>
+                <Text>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalBtnPrimary]}
+                onPress={() => {
+                  setSelectedItems(tempSelectedItems);
+                  setIsItemModalVisible(false);
+                  if (tempSelectedItems.length === 0) setSelectedFilter("ALL");
+                }}
+              >
+                <Text style={{ color: "white", textAlign: "center" }}>OK</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Status Selection Modal */}
+      <Modal visible={isStatusModalVisible} transparent animationType="slide" onRequestClose={closeStatusModal}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Select Status</Text>
+            <FlatList
+              data={statuses}
+              keyExtractor={(item) => item.name}
+              renderItem={({ item }) => {
+                const isSelected = tempSelectedStatuses.includes(item.name);
+                return (
+                  <TouchableOpacity
+                    style={[
+                      styles.modalListItem,
+                      { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+                      isSelected && styles.modalListItemSelected,
+                    ]}
+                    onPress={() => {
+                      const val = item.name;
+                      setTempSelectedStatuses(prev => prev.includes(val) ? prev.filter(p => p !== val) : [...prev, val]);
+                    }}
+                  >
+                    <Text style={isSelected ? styles.modalListTextSelected : styles.modalListText}>
+                      {item.name}
+                    </Text>
+                    {isSelected && <Ionicons name="checkmark" size={18} color={COLORS.primaryDark} />}
+                  </TouchableOpacity>
+                );
+              }}
+              style={{ maxHeight: 300 }}
+              ListEmptyComponent={
+                <View style={{ padding: 20, alignItems: "center" }}>
+                  <Text style={{ color: COLORS.textSecondary }}>No statuses found</Text>
+                </View>
+              }
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalBtn} onPress={closeStatusModal}>
+                <Text>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalBtnPrimary]}
+                onPress={() => {
+                  setSelectedStatuses(tempSelectedStatuses);
+                  setIsStatusModalVisible(false);
+                  if (tempSelectedStatuses.length === 0) setSelectedFilter("ALL");
+                }}
+              >
+                <Text style={{ color: "white", textAlign: "center" }}>OK</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
+    </StateWrapper>
   );
 }
 
@@ -941,7 +1344,7 @@ const styles = StyleSheet.create({
   },
 
   pendingBtn: {
-    backgroundColor: COLORS.pending,
+    backgroundColor: COLORS.warning,
   },
 
   needapproveBtn: {
@@ -1201,5 +1604,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#333",
     fontWeight: "500",
+  },
+  modalListItem: {
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  modalListItemSelected: {
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: 8,
+    borderBottomWidth: 0,
+  },
+  modalListText: {
+    fontSize: 14,
+    color: COLORS.text,
+  },
+  modalListTextSelected: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: COLORS.primaryDark,
+  },
+  modalBtnPrimary: {
+    backgroundColor: COLORS.primary,
   },
 });

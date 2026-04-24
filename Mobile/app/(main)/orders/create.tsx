@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
   View,
+  Text,
   StyleSheet,
   ScrollView,
   Alert,
@@ -11,14 +12,17 @@ import {
   Switch,
   Modal,
   Animated,
-} from "react-native"; 
+  TouchableWithoutFeedback,
+  Keyboard,
+} from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { Text, Surface, TextInput } from "react-native-paper";
+import { Surface, TextInput } from "react-native-paper";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/src/context/AuthContext";
 import { COLORS, SPACING, RADIUS, GRADIENTS } from "@/src/constants/theme";
 import Dropdown from "@/src/components/common/DropdownProps";
+import StateWrapper from "@/src/components/common/StateWrapper";
 import { storage } from "@/src/utils/storage";
 import {
   orderService,
@@ -340,6 +344,7 @@ export default function CreateOrderScreen() {
   } | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
   const [editOrderLoaded, setEditOrderLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const navigation = useNavigation();
 
@@ -392,6 +397,15 @@ export default function CreateOrderScreen() {
   const [orderItems, setOrderItems] = useState<OrderItemType[]>([]);
   const [assignedStateCode, setAssignedStateCode] = useState<string>("");
 
+  const [allSchemes, setAllSchemes] = useState<{ label: string; value: string }[]>([]);
+  // ── Templates States ──────────────────────────────────────────────────────
+  const [templateParties, setTemplateParties] = useState<{ label: string; value: string }[]>([]);
+  const [selectedTemplateParty, setSelectedTemplateParty] = useState<string | null>(null);
+  const [templateOrders, setTemplateOrders] = useState<{ label: string; value: number }[]>([]);
+  const [selectedTemplateOrder, setSelectedTemplateOrder] = useState<number | null>(null);
+  const [isTemplateOpen, setIsTemplateOpen] = useState(false);
+
+  const [templateLoading, setTemplateLoading] = useState(false);
   // ─── Helpers ───────────────────────────────────────────────────────────────
 
   const extractType = (itemName: string): string => {
@@ -405,6 +419,126 @@ export default function CreateOrderScreen() {
       return result;
     }
     return "Others";
+  };
+
+  const handleTemplatePartyChange = async (cardCode: string) => {
+    setSelectedTemplateParty(cardCode);
+    setSelectedTemplateOrder(null);
+    setTemplateOrders([]);
+    if (cardCode) {
+      try {
+        const orders = await orderService.getTemplateOrders(cardCode);
+        setTemplateOrders(orders || []);
+      } catch (e) {
+        console.log("Error loading template orders", e);
+      }
+    }
+  };
+
+  const handleTemplateOrderChange = async (orderId: number) => {
+    setSelectedTemplateOrder(orderId);
+    if (orderId) {
+      try {
+        // If allSchemes isn't loaded, something is wrong, but prevent a crash.
+        if (!allSchemes) {
+          console.log("Schemes not loaded yet, cannot apply template.");
+          return;
+        }
+        setTemplateLoading(true);
+        setIsTemplateOpen(false); // Close dropdown immediately
+        // 1. Fetch template/order details
+        const res = await orderService.getorderdetailsbyid(orderId);
+        const orderDetails = res?.data || res;
+
+        // 2. Load party data (addresses, products) first
+        const fetchedProducts = await handlePartyChange(orderDetails.card_code);
+        const products = fetchedProducts || [];
+
+        // 3. Auto-fill form fields
+        setCompany(Number(orderDetails.company) || 1);
+        setBranch(Number(orderDetails.dispatch_from_id) || null);
+        setPoNumber(orderDetails.po_number || "");
+        setComment(orderDetails.remarks || "");
+        setSelectedBillTo(Number(orderDetails.bill_to_id) || null);
+        setSelectedShipTo(Number(orderDetails.ship_to_id) || null);
+
+        // 4. Map and auto-fill into EDITABLE rows instead of confirmed items
+        if (orderDetails.items && Array.isArray(orderDetails.items)) {
+          const newRows: ItemRow[] = orderDetails.items.map((item: any, idx: number) => {
+            const category = item.category;
+            const brand = item.brand;
+            const variety = item.variety;
+            const type = item.item_type || extractType(item.item_name);
+
+            const catProducts = products.filter((p: any) => p.category === category);
+            const brands = [...new Set<string>(catProducts.map((p: any) => p.brand).filter(Boolean))].sort().map(b => ({ label: b, value: b }));
+
+            const brandProducts = catProducts.filter((p: any) => p.brand === brand);
+            const varieties = [...new Set<string>(brandProducts.map((p: any) => p.variety).filter(Boolean))].sort().map(v => ({ label: v, value: v }));
+
+            const varProducts = brandProducts.filter((p: any) => p.variety === variety);
+            const typesSet = new Set<string>();
+            varProducts.forEach((p: any) => typesSet.add(extractType(p.item_name)));
+            const sortedTypes = [...typesSet].sort((a, b) => {
+              if (a === "Others") return 1;
+              if (b === "Others") return -1;
+              return parseFloat(a) - parseFloat(b);
+            });
+            const types = sortedTypes.map(t => ({ label: t, value: t }));
+
+            const typeProducts = varProducts.filter((p: any) => extractType(p.item_name) === type);
+            const productOptions = typeProducts.map((p: any) => ({
+              label: `${p.item_name} (₹${p.basic_rate})`,
+              value: p.item_code,
+            }));
+
+            const matchedProduct = products.find((p: any) => String(p.item_code) === String(item.item_code));
+            const salPackUnit = matchedProduct?.sal_pack_unit?.toString() || "0";
+
+            const schemeIdRaw = item.scheme?.scheme_id || item.scheme_id || item.scheme || null;
+            const schemeId = schemeIdRaw ? String(schemeIdRaw) : null;
+            
+            const foundScheme = schemeId ? allSchemes.find(s => s.value === schemeId) : null;
+            const schemeName = foundScheme ? foundScheme.label : (item.scheme?.scheme_name || item.scheme_name || null);
+
+            // The dropdown for this row only needs the selected scheme, if any
+            const schemes = schemeId && schemeName ? [{ label: schemeName, value: schemeId }] : [];
+
+            return {
+              id: Date.now() + idx,
+              selectedCategory: category,
+              selectedBrand: brand,
+              selectedVariety: variety,
+              selectedType: type,
+              selectedProduct: item.item_code,
+              selectedScheme: schemeId,
+              isScheme: !!schemeId,
+              brands,
+              varieties,
+              types,
+              products: productOptions,
+              schemes,
+              qty: String(item.qty || item.boxes || 0),
+              schemeQty: String(item.qty_scheme || 0),
+              pcs: String(item.pcs || matchedProduct?.sal_factor2 || 0),
+              salPackUnit,
+              boxes: String(item.boxes || (parseFloat(item.qty || 0) * parseFloat(item.pcs || matchedProduct?.sal_factor2 || 0)) || 0),
+              ltrs: String(item.ltrs || 0),
+              marketPrice: String(item.market_price || 0),
+              basePrice: String(item.basic_price || matchedProduct?.basic_rate || 0),
+              tax: String(item.tax_rate || matchedProduct?.tax_rate || 0),
+              itemTotal: String(item.total || 0),
+            };
+          });
+          setItemRows(newRows);
+          setOrderItems([]); // Pichle confirmed items hata do
+        }
+      } catch (e) {
+        Alert.alert("Error", "Failed to load template details");
+      } finally {
+        setTemplateLoading(false);
+      }
+    }
   };
 
   /** Update a single field on a specific item row */
@@ -433,8 +567,70 @@ export default function CreateOrderScreen() {
 
   // ─── Fetch master data on mount ────────────────────────────────────────────
   useEffect(() => {
-    fetchMasterData();
-  }, []);
+    const loadInitialData = async () => {
+      try {
+        setDataLoading(true);
+        setError(null);
+
+        // Get State ID first
+        let stateId = 1;
+        try {
+          const storedUser = await storage.getUser();
+          stateId =
+            storedUser?.states?.[0]?.id ??
+            storedUser?.state?.id ??
+            user?.states?.[0]?.id ??
+            user?.state?.id ??
+            1;
+          setAssignedStateCode(stateId ? String(stateId) : "DEFAULT");
+        } catch (e) {
+          console.log("Could not get user state, falling back to 1", e);
+        }
+
+        // Now fetch master data that depends on stateId
+        const [partiesData, branchesData, schemeData] = await Promise.all([
+          orderService.getParties(),
+          orderService.getbranch(""),
+          schemeService.getSchemes(stateId ? String(stateId) : "DEFAULT"),
+        ]);
+
+        const partiesList = Array.isArray(partiesData) ? partiesData : [];
+        const oilParties = partiesList.filter(
+          (p: any) => p.category?.toUpperCase() === ACTIVE_CATEGORY,
+        );
+        setParties(
+          (oilParties.length > 0 ? oilParties : partiesList).map((p) => ({
+            label: p.label,
+            value: p.value,
+          })),
+        );
+
+        setbranches(
+          (branchesData || []).map((d: any) => ({
+            label: d.bpl_name,
+            value: Number(d.bpl_id),
+          })),
+        );
+        
+        setAllSchemes(
+          (schemeData || []).map(s => ({ label: s.scheme_name, value: String(s.scheme_id) }))
+        );
+
+        setCompanies([{ label: "Jivo Wellness", value: 1 }]);
+
+        // Load Template Parties in background
+        const tParties = await orderService.getTemplateParties().catch(() => []);
+        setTemplateParties(tParties || []);
+
+      } catch (error) {
+        setError("Failed to load data. Please check your connection.");
+      } finally {
+        setDataLoading(false);
+      }
+    };
+    
+    loadInitialData();
+  }, [user]);
 
   // ─── Constants: active filters ────────────────────────────────────────────
   const ACTIVE_CATEGORY = "OIL"; 
@@ -664,7 +860,9 @@ export default function CreateOrderScreen() {
       if (finalShipTo.length > 0) setSelectedShipTo(finalShipTo[0].value);
 
       const productsResponse = await orderService.getPartyProducts(cardCode);
-      const allProducts = Array.isArray(productsResponse) ? productsResponse : [];
+      const allProducts = Array.isArray(productsResponse) 
+        ? productsResponse 
+        : (productsResponse?.data?.products || productsResponse?.data || []);
       console.log(
         "All products for party:",
         JSON.stringify(allProducts, null, 2),
@@ -686,8 +884,11 @@ export default function CreateOrderScreen() {
       setCategories(
         uniqueCategories.sort().map((c) => ({ label: c, value: c })),
       );
+      
+      return products;
     } catch (err) {
       console.log("Failed to fetch party data:", err);
+      return [];
     }
   };
 
@@ -1293,6 +1494,10 @@ export default function CreateOrderScreen() {
     setDeliveryDate(getDefaultDeliveryDate());
     setPartyProducts([]);
     setCategories([]);
+    setSelectedTemplateParty(null);
+    setSelectedTemplateOrder(null);
+    setTemplateOrders([]);
+    setIsTemplateOpen(false);
     if (!options?.keepSuccessModal) {
       setSuccessModal(false);
       setOrderResult(null);
@@ -1325,21 +1530,83 @@ export default function CreateOrderScreen() {
   }
 
   return (
+    <StateWrapper loading={dataLoading} error={error} onRetry={() => { /* Handled by useEffect */ }}>
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <Modal
+        visible={templateLoading}
+        transparent
+        animationType="fade"
+      >
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+        </View>
+      </Modal>
+
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={() => {
+          if (isTemplateOpen) setIsTemplateOpen(false);
+        }}
       >
         {/* ── Order Details Card ─────────────────────────────────────────── */}
         <Surface style={styles.card}>
           <View style={styles.cardHeader}>
             <Ionicons name="document-text" size={20} color={COLORS.primary} />
             <Text style={styles.cardTitle}>Order Details</Text>
-            <Text style={styles.dateText}>{today}</Text>
+            {/* ── Templates Dropdown (Top Right) ─────────────────────────────── */}
+            <View style={styles.templateContainer}>
+              <TouchableOpacity
+                style={styles.templateButton}
+                onPress={() => setIsTemplateOpen(!isTemplateOpen)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="copy-outline" size={18} color={COLORS.primary} />
+                <Text style={styles.templateButtonText}>Template</Text>
+                <Ionicons name={isTemplateOpen ? "chevron-up" : "chevron-down"} size={16} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+
+              {isTemplateOpen && (
+                <>
+                  <TouchableWithoutFeedback onPress={() => setIsTemplateOpen(false)}>
+                    <View style={styles.templateOverlay} />
+                  </TouchableWithoutFeedback>
+                  <Surface 
+                    style={styles.templateDropdownContainer}
+                    onStartShouldSetResponder={() => true}
+                  >
+                    <Dropdown
+                      label="Select Party"
+                      data={templateParties}
+                      value={selectedTemplateParty}
+                      onChange={handleTemplatePartyChange}
+                      placeholder="Select Party..."
+                      searchable={true}
+                      icon="storefront-outline"
+                      dropdownPosition="bottom"
+                    />
+                    {selectedTemplateParty && (
+                      <View style={{ marginTop: SPACING.sm }}>
+                        <Dropdown
+                          label="Select Order"
+                          data={templateOrders}
+                          value={selectedTemplateOrder}
+                          onChange={handleTemplateOrderChange}
+                          placeholder="Choose Order..."
+                          icon="document-text-outline"
+                          disabled={templateOrders.length === 0}
+                          dropdownPosition="bottom"
+                        />
+                      </View>
+                    )}
+                  </Surface>
+                </>
+              )}
+            </View>
           </View>
 
           <View style={styles.field}>
@@ -1971,6 +2238,7 @@ export default function CreateOrderScreen() {
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
+    </StateWrapper>
   );
 
 }
@@ -2008,6 +2276,56 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textSecondary,
     marginBottom: 2,
+  },
+  templateContainer: {
+    zIndex: 1000,
+  },
+  templateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+    gap: 6,
+  },
+  templateButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.text,
+  },
+  templateDropdownContainer: {
+    position: 'absolute',
+    top: 45, // positions it directly below the button
+    right: 0,
+    width: 280,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+    zIndex: 1000,
+  },
+  templateOverlay: {
+    position: 'absolute',
+    top: -2000,
+    left: -2000,
+    right: -2000,
+    bottom: -2000,
+    backgroundColor: 'transparent',
+    zIndex: 999,
   },
   card: {
     backgroundColor: COLORS.surface,
@@ -2306,6 +2624,13 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
   },
 
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 9999,
+  },
   // ── Bottom bar ──
   bottomBar: {
     position: "absolute",

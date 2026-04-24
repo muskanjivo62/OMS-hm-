@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
+import StateWrapper from "@/src/components/common/StateWrapper";
 import { orderService } from "@/src/services/order.service";
 
 interface OrderLog {
@@ -27,6 +28,7 @@ export default function OrderProgressScreen() {
   const { orderId } = useLocalSearchParams<{ orderId?: string }>();
   const [logs, setLogs] = useState<OrderLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchLogs();
@@ -40,10 +42,13 @@ export default function OrderProgressScreen() {
     }
 
     try {
+      setLoading(true);
+      setError(null);
       const response = await orderService.getOrderLogs(Number(orderId));
       setLogs(Array.isArray(response) ? response : []);
     } catch (error) {
       console.log("Error loading order logs:", error);
+      setError("Failed to load order logs.");
       setLogs([]);
     } finally {
       setLoading(false);
@@ -89,15 +94,8 @@ export default function OrderProgressScreen() {
     );
   };
 
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={PENDING_YELLOW} />
-      </View>
-    );
-  }
-
   return (
+    <StateWrapper loading={loading} error={error} onRetry={fetchLogs}>
     <View style={styles.container}>
       {/* <View style={styles.hero}>
         <Text style={styles.heroTitle}>Order Status Timeline</Text>
@@ -124,6 +122,7 @@ export default function OrderProgressScreen() {
         )}
       </View>
     </View>
+    </StateWrapper>
   );
 }
 

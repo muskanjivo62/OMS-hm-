@@ -15,6 +15,7 @@ interface DropdownProps {
   disabled?: boolean;
   searchable?: boolean;
   icon?: string;
+  dropdownPosition?: "top" | "bottom";
 }
 
 export default function Dropdown({

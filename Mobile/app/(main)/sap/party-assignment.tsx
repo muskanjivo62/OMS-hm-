@@ -16,6 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { storage } from '@/src/utils/storage';
 import { api } from '@/src/services/api';
+import StateWrapper from "@/src/components/common/StateWrapper";
 
 interface User {
   id: number;
@@ -47,11 +48,8 @@ export default function PartyAssignmentScreen() {
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showUserPicker, setShowUserPicker] = useState(false);
   const [userSearch, setUserSearch] = useState('');
-
-  useEffect(() => {
-    loadUsers();
-    loadAllParties();
-  }, []);
+  const [dataLoading, setDataLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (selectedUserId) {
@@ -97,11 +95,11 @@ export default function PartyAssignmentScreen() {
       }
     } catch (error) {
       console.log('Load users error:', error);
+      setError('Failed to load users. Please try again.');
     }
   };
 
   const loadAllParties = async () => {
-    setLoading(true);
     try {
       const token = await getToken();
       const res = await api.get('/sap/parties/', token);
@@ -110,9 +108,19 @@ export default function PartyAssignmentScreen() {
       setParties(partiesList);
     } catch (error) {
       console.log('Load parties error:', error);
+      setError('Failed to load parties. Please try again.');
     }
-    setLoading(false);
   };
+
+  const loadInitialData = useCallback(() => {
+    setError(null);
+    setDataLoading(true);
+    Promise.all([loadUsers(), loadAllParties()]).finally(() => setDataLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadInitialData();
+  }, [loadInitialData]);
 
   const loadUserParties = async (userId: number) => {
     setLoading(true);
@@ -249,6 +257,7 @@ export default function PartyAssignmentScreen() {
   const selectedUser = users.find(u => u.id === selectedUserId);
   
   return (
+    <StateWrapper loading={dataLoading} error={error} onRetry={loadInitialData}>
     <View style={styles.container}>
       {/* <View style={styles.header}>
         <Text style={styles.headerTitle}>Party Assignment</Text>
@@ -463,12 +472,6 @@ export default function PartyAssignmentScreen() {
           </View>
 
           {/* Parties List */}
-          {loading ? (
-            <View style={styles.modalLoadingContainer}>
-              <ActivityIndicator size="large" color="#1e3a5f" />
-              <Text style={styles.modalLoadingText}>Loading parties...</Text>
-            </View>
-          ) : (
           <FlatList
             data={filteredParties}
             keyExtractor={item => item.card_code}
@@ -498,7 +501,6 @@ export default function PartyAssignmentScreen() {
               );
             }}
           />
-          )}
 
           {/* Save Button */}
           <View style={styles.modalFooter}>
@@ -523,6 +525,7 @@ export default function PartyAssignmentScreen() {
         </View>
       </Modal>
     </View>
+    </StateWrapper>
   );
 }
 
@@ -910,17 +913,6 @@ const styles = StyleSheet.create({
   savingSubtext: {
     marginTop: 6,
     fontSize: 13,
-    color: '#666',
-  },
-  modalLoadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 40,
-  },
-  modalLoadingText: {
-    marginTop: 12,
-    fontSize: 15,
     color: '#666',
   },
   userPickerList: {
