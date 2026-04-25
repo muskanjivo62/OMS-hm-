@@ -269,10 +269,51 @@ export default function BillingOrderList() {
   };
 
   const handleApprove = (order: OrderItemList) => {
-    console.log("Approve order:", order.id);
     const approveAction = async () => {
       try {
         setActionLoading({ id: order.id, type: "approve" });
+
+        const approvalItems = (Array.isArray(order.items) ? order.items : []).flatMap(
+          (item: any) => {
+            const schemeQty = Number(item?.qty_scheme) || 0;
+            const derivedSchemeVisible =
+              Boolean(item?.is_scheme_visible) ||
+              (Boolean(item?.scheme_id ?? item?.scheme) && schemeQty > 0);
+            const baseItem = { ...item, is_scheme_visible: derivedSchemeVisible };
+            const hasSchemeLine =
+              derivedSchemeVisible && Boolean(item?.scheme_item_code) && schemeQty > 0;
+
+            if (!hasSchemeLine) return [baseItem];
+
+            return [
+              baseItem,
+              {
+                id: `${item.id ?? item.item_code}-scheme`,
+                item_code: String(item.scheme_item_code),
+                item_name: item.scheme_name || String(item.scheme_item_code),
+                category: item.category || "",
+                brand: item.brand || "",
+                variety: item.variety || "",
+                item_type: "SCHEME",
+                qty: String(item.qty_scheme ?? 0),
+                pcs: String(item.qty_scheme ?? 0),
+                boxes: String(item.qty_scheme ?? 0),
+                ltrs: String(item.qty_scheme ?? 0),
+                basic_price: "0.00",
+                market_price: "0.00",
+                total: "0.00",
+                tax_rate: "0.00",
+                is_scheme_visible: true,
+                is_scheme_line: true,
+                parent_item_code: String(item.item_code || ""),
+                order: order.id,
+                scheme_id: item.scheme_id ?? item.scheme ?? null,
+                scheme_name: item.scheme_name || null,
+                scheme: item.scheme_id ?? item.scheme ?? null,
+              },
+            ];
+          },
+        );
 
         const payload: ApproveOr = {
           order_id: order.id,
@@ -282,135 +323,36 @@ export default function BillingOrderList() {
           ship_to_address: order.ship_to_address,
           bill_to_address: order.bill_to_address,
           dispatch_from_id: order.dispatch_from_id,
-          items: (order.items || (order as any).order_items || (order as any).orderItems || []) as any,
+          items: approvalItems,
         };
 
         const res = await productService.sapApproveOrder(payload);
-        console.log("Approval response:", JSON.stringify(res));
-        console.log("Approval response:", JSON.stringify(res));
-        
+
         if (!res?.success) {
           let errorMessage = "Approval failed";
           try {
-            setActionLoading({ id: order.id, type: "approve" });
-            
-
-            const approvalItems = (Array.isArray(order.items) ? order.items : []).flatMap(
-              (item: any) => {
-                const schemeQty = Number(item?.qty_scheme) || 0;
-                const derivedSchemeVisible =
-                  Boolean(item?.is_scheme_visible) ||
-                  (Boolean(item?.scheme_id ?? item?.scheme) && schemeQty > 0);
-                const baseItem = {
-                  ...item,
-                  is_scheme_visible: derivedSchemeVisible,
-                };
-                const hasSchemeLine =
-                  derivedSchemeVisible &&
-                  Boolean(item?.scheme_item_code) &&
-                  schemeQty > 0;
-
-                if (!hasSchemeLine) {
-                  return [baseItem];
-                }
-
-                return [
-                  baseItem,
-                  {
-                    id: `${item.id ?? item.item_code}-scheme`,
-                    item_code: String(item.scheme_item_code),
-                    item_name: item.scheme_name || String(item.scheme_item_code),
-                    category: item.category || "",
-                    brand: item.brand || "",
-                    variety: item.variety || "",
-                    item_type: "SCHEME",
-                    qty: String(item.qty_scheme ?? 0),
-                    pcs: String(item.qty_scheme ?? 0),
-                    boxes: String(item.qty_scheme ?? 0),
-                    ltrs: String(item.qty_scheme ?? 0),
-                    basic_price: "0.00",
-                    market_price: "0.00",
-                    total: "0.00",
-                    tax_rate: "0.00",
-                    is_scheme_visible: true,
-                    is_scheme_line: true,
-                    parent_item_code: String(item.item_code || ""),
-                    order: order.id,
-                    scheme_id: item.scheme_id ?? item.scheme ?? null,
-                    scheme_name: item.scheme_name || null,
-                    scheme: item.scheme_id ?? item.scheme ?? null,
-                  },
-                ];
-              },
-            );
-
-            const payload: ApproveOr = {
-              order_id: order.id,
-              card_code: order.card_code,
-              created_at: order.created_at,
-              po_number: order.order_number,
-              ship_to_address: order.ship_to_address,
-              bill_to_address: order.bill_to_address,
-              dispatch_from_id: order.dispatch_from_id,
-              items: approvalItems,
-            };
-            
-            console.log("printvalue"+JSON.stringify(payload));  
-            const res = await productService.sapApproveOrder(payload);
-            console.log("Approval response:", JSON.stringify(res));
-            console.log("Approval response:", JSON.stringify(res));
-              
-            if (!res?.success) {
-              let errorMessage = "Approval failed";
-              try {
-                const sapError = JSON.parse(res?.data?.error || "{}");
-                errorMessage =
-                  sapError?.error?.message ||
-                  res?.message ||
-                  res?.data?.error ||
-                  "Approval failed";
-              } catch {
-                errorMessage = res?.message || res?.data?.error || "Approval failed";
-              }
-              throw new Error(errorMessage);
-            }
-
-            await productService.updatestatus(order.id, "9", "approved by billing");
-
-            setApprovalResult({
-              message: res?.message || "Order approved and pushed to SAP successfully",
-              orderNumber: order.order_number,
-              sapDocNum: res?.data?.DocNum ?? null,
-            });
-            setApprovalSuccessModal(true);
-            loadOrders();
-          } catch (err) {
-            console.log(err);
-
-            if (err instanceof Error) {
-              Alert.alert("Error", err.message);
-            } else {
-              Alert.alert("Error", "Approval failed");
-            }
-          } finally {
-            setActionLoading(null);
+            const sapError = JSON.parse(res?.data?.error || "{}");
+            errorMessage =
+              sapError?.error?.message ||
+              res?.message ||
+              res?.data?.error ||
+              "Approval failed";
+          } catch {
+            errorMessage = res?.message || res?.data?.error || "Approval failed";
           }
           throw new Error(errorMessage);
         }
 
-        if (Platform.OS === "web") {
-          window.alert("Order approved");
-          await productService.updatestatus(selectedOrderId!, "9", "Approved by SAP"  );
+        await productService.updatestatus(order.id, "9", "approved by billing");
 
-
-        } else {
-          Alert.alert("Success", "Order approved");
-        }
-
+        setApprovalResult({
+          message: res?.message || "Order approved and pushed to SAP successfully",
+          orderNumber: order.order_number,
+          sapDocNum: res?.data?.DocNum ?? null,
+        });
+        setApprovalSuccessModal(true);
         loadOrders();
       } catch (err) {
-        console.log(err);
-
         const msg = err instanceof Error ? err.message : "Approval failed";
         if (Platform.OS === "web") {
           window.alert(msg);

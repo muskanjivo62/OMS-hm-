@@ -87,10 +87,11 @@ export default function PendingApprovalScreen() {
     try {
       setLoading(true);
       setError(null);
-      const data = await productService.getOrders(0, activeTab === "pending" ? "2" : undefined);
+      const PENDING_CODES = ["NEED_APPROVAL", "RATE_APPROVAL"];
+      const data = await productService.getOrders(0, activeTab === "pending" ? PENDING_CODES.join(",") : undefined);
       let loadedOrders = data || [];
       if (activeTab === "others") {
-        loadedOrders = loadedOrders.filter((o: any) => String(o.status) !== "2");
+        loadedOrders = loadedOrders.filter((o: any) => !PENDING_CODES.includes(String(o.status)));
       }
       setOrders(loadedOrders);
     } catch (error) {

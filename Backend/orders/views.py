@@ -1471,7 +1471,8 @@ class OrderListView(APIView):
             orders = Order.objects.filter(status_id__in=[3, 5, 6, 8]).order_by('-created_at')
         else:
             if status_filter:
-                orders = Order.objects.filter(status__code=status_filter).order_by('-created_at')
+                codes = [c.strip() for c in status_filter.split(',') if c.strip()]
+                orders = Order.objects.filter(status__code__in=codes).order_by('-created_at')
             else:
                 orders = Order.objects.filter(sap_created=False).order_by('-created_at')
 
